@@ -1,30 +1,36 @@
 import { create } from 'zustand'
 import type { Locale } from '../i18n/strings'
+import type { ParsedWorkbook } from '../domain/raw-table'
 
 export type Theme = 'light' | 'dark'
 
 /** Etapas del flujo (crecerá en fases siguientes). */
-export type Stage = 'idle' | 'fileSelected'
+export type Stage = 'idle' | 'analyzing' | 'review' | 'error'
 
 interface AppState {
   locale: Locale
   theme: Theme
   stage: Stage
-  /** Archivo seleccionado por el usuario (referencia perezosa, no se copian bytes). */
+  /** Archivo seleccionado (referencia perezosa, no se copian bytes). */
   file: File | null
+  /** Workbook parseado (muestra por hoja). */
+  workbook: ParsedWorkbook | null
+  /** Índice de la hoja activa en el preview. */
+  activeSheet: number
+  /** Mensaje de error de análisis, si lo hubo. */
+  error: string | null
 
   setLocale: (locale: Locale) => void
   toggleLocale: () => void
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
-  setFile: (file: File | null) => void
-}
 
-function initialTheme(): Theme {
-  if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
-    return 'dark'
-  }
-  return 'dark'
+  setFile: (file: File | null) => void
+  startAnalyzing: () => void
+  setWorkbook: (workbook: ParsedWorkbook) => void
+  setActiveSheet: (index: number) => void
+  setError: (message: string) => void
+  reset: () => void
 }
 
 function applyTheme(theme: Theme): void {
@@ -39,9 +45,12 @@ function applyLocale(locale: Locale): void {
 
 export const useApp = create<AppState>((set, get) => ({
   locale: 'es',
-  theme: initialTheme(),
+  theme: 'dark',
   stage: 'idle',
   file: null,
+  workbook: null,
+  activeSheet: 0,
+  error: null,
 
   setLocale: (locale) => {
     applyLocale(locale)
@@ -55,5 +64,11 @@ export const useApp = create<AppState>((set, get) => ({
   },
   toggleTheme: () => get().setTheme(get().theme === 'dark' ? 'light' : 'dark'),
 
-  setFile: (file) => set({ file, stage: file ? 'fileSelected' : 'idle' }),
+  setFile: (file) =>
+    set({ file, workbook: null, error: null, activeSheet: 0, stage: file ? 'analyzing' : 'idle' }),
+  startAnalyzing: () => set({ stage: 'analyzing', error: null }),
+  setWorkbook: (workbook) => set({ workbook, stage: 'review', activeSheet: 0, error: null }),
+  setActiveSheet: (index) => set({ activeSheet: index }),
+  setError: (message) => set({ error: message, stage: 'error' }),
+  reset: () => set({ file: null, workbook: null, error: null, activeSheet: 0, stage: 'idle' }),
 }))

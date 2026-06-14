@@ -1,0 +1,89 @@
+import * as XLSX from 'xlsx'
+import type { RawCell, RawTable } from '../../domain/raw-table'
+import { EMPTY_CELL } from '../../domain/raw-table'
+import { buildRawTable } from '../../domain/build-raw-table'
+
+export interface XlsxParseOptions {
+  /** Máximo de filas de datos por hoja para la muestra. */
+  maxRows?: number
+}
+
+type DenseSheet = XLSX.WorkSheet & { '!data'?: XLSX.CellObject[][] }
+
+/** Parsea un workbook XLSX/XLS a una `RawTable` por hoja. */
+export function parseXlsxBuffer(buf: ArrayBuffer, opts: XlsxParseOptions = {}): RawTable[] {
+  const wb = XLSX.read(new Uint8Array(buf), {
+    type: 'array',
+    cellDates: true, // fechas como Date, no como serial
+    cellNF: true, // conserva el formato numérico en cell.z
+    sheetStubs: true, // celdas vacías visibles como stubs (t:'z')
+    dense: true, // mejor rendimiento y acceso por [r][c]
+  })
+
+  const wbWarnings: string[] = []
+  if (wb.Workbook?.WBProps?.date1904) {
+    wbWarnings.push('El libro usa el sistema de fechas 1904; convertido a UTC.')
+  }
+
+  return wb.SheetNames.map((name) =>
+    sheetToRawTable(wb.Sheets[name] as DenseSheet, name, opts, [...wbWarnings]),
+  )
+}
+
+function sheetToRawTable(
+  ws: DenseSheet,
+  sheetName: string,
+  opts: XlsxParseOptions,
+  warnings: string[],
+): RawTable {
+  if (!ws || !ws['!ref']) {
+    return buildRawTable([], sheetName, { maxRows: opts.maxRows, warnings })
+  }
+
+  const range = XLSX.utils.decode_range(ws['!ref'])
+  const data = ws['!data'] ?? []
+
+  if (ws['!merges']?.length) {
+    warnings.push(
+      `La hoja tiene ${ws['!merges'].length} celda(s) combinada(s); solo se conserva el valor superior-izquierdo.`,
+    )
+  }
+
+  const lastRow = range.e.r
+  const rowLimit = opts.maxRows ? Math.min(lastRow, range.s.r + opts.maxRows + 16) : lastRow
+  const preTruncated = rowLimit < lastRow
+
+  const grid: RawCell[][] = []
+  for (let r = range.s.r; r <= rowLimit; r++) {
+    const srcRow = data[r] ?? []
+    const row: RawCell[] = []
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      row.push(toRawCell(srcRow[c]))
+    }
+    grid.push(row)
+  }
+
+  return buildRawTable(grid, sheetName, { maxRows: opts.maxRows, warnings, preTruncated })
+}
+
+function toRawCell(cell: XLSX.CellObject | undefined): RawCell {
+  if (!cell || cell.t === 'z' || cell.v === undefined || cell.v === null) {
+    return EMPTY_CELL
+  }
+  const numFmt = typeof cell.z === 'string' ? cell.z : undefined
+  switch (cell.t) {
+    case 'b':
+      return { kind: 'boolean', value: !!cell.v, text: cell.w, numFmt }
+    case 'n':
+      return { kind: 'number', value: Number(cell.v), text: cell.w, numFmt }
+    case 'd': {
+      const value = cell.v instanceof Date ? cell.v : new Date(cell.v as string | number)
+      return { kind: 'date', value, text: cell.w, numFmt }
+    }
+    case 'e':
+      return { kind: 'error', value: cell.w ?? String(cell.v) }
+    case 's':
+    default:
+      return { kind: 'string', value: String(cell.v), text: cell.w !== String(cell.v) ? cell.w : undefined }
+  }
+}

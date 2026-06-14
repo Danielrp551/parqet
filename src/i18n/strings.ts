@@ -27,6 +27,18 @@ const es = {
   engineError: 'Error al generar el Parquet.',
   rows: 'filas',
   footer: 'Tus datos nunca salen de este dispositivo.',
+  analyzing: 'Analizando archivo…',
+  analyzeError: 'No se pudo leer el archivo. ¿Está protegido o dañado?',
+  sheetsLabel: 'Hojas',
+  columns: 'columnas',
+  previewTitle: 'Vista previa',
+  sampleNote: 'Muestra para detección de tipos. La conversión procesará el archivo completo.',
+  headerSynthetic: 'Sin fila de cabecera detectada; encabezados generados automáticamente.',
+  headerRow: 'Cabecera en la fila',
+  warningsTitle: 'Avisos',
+  nextPhaseNote: 'La detección y edición de tipos por columna llega en la siguiente fase.',
+  emptySheet: 'Hoja vacía.',
+  truncatedNote: 'muestra (hay más filas en el archivo)',
 } as const
 
 export type StringKey = keyof typeof es
@@ -54,6 +66,18 @@ const en: Record<StringKey, string> = {
   engineError: 'Failed to generate the Parquet.',
   rows: 'rows',
   footer: 'Your data never leaves this device.',
+  analyzing: 'Analyzing file…',
+  analyzeError: 'Could not read the file. Is it protected or corrupted?',
+  sheetsLabel: 'Sheets',
+  columns: 'columns',
+  previewTitle: 'Preview',
+  sampleNote: 'Sample for type detection. Conversion will process the full file.',
+  headerSynthetic: 'No header row detected; headers were generated automatically.',
+  headerRow: 'Header on row',
+  warningsTitle: 'Warnings',
+  nextPhaseNote: 'Per-column type detection and editing arrives in the next phase.',
+  emptySheet: 'Empty sheet.',
+  truncatedNote: 'sample (the file has more rows)',
 }
 
 export const dict: Record<Locale, Record<StringKey, string>> = { es, en }
