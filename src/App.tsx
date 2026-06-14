@@ -1,13 +1,15 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Header } from './components/Header'
 import { Dropzone } from './components/Dropzone'
 import { SheetReview } from './components/SheetReview'
 import { useI18n } from './i18n/useI18n'
 import { useApp } from './state/store'
 import { getConversionWorker } from './services/workerClient'
+import { detectCapabilities } from './services/capabilities'
 
 function App() {
   const { t } = useI18n()
+  const caps = useMemo(() => detectCapabilities(), [])
   const file = useApp((s) => s.file)
   const stage = useApp((s) => s.stage)
   const setAnalysis = useApp((s) => s.setAnalysis)
@@ -42,6 +44,12 @@ function App() {
           </h1>
           <p className="mt-2 text-zinc-500 dark:text-zinc-400">{t('tagline')}</p>
         </div>
+
+        {!caps.workers && (
+          <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+            {t('capNoWorkers')}
+          </div>
+        )}
 
         <Dropzone />
 

@@ -2,8 +2,14 @@ import { useState } from 'react'
 import { useApp } from '../state/store'
 import { useI18n } from '../i18n/useI18n'
 import { formatBytes } from '../lib/format'
+import { SOFT_WARN_BYTES } from '../domain/thresholds'
 
 const ACCEPT = '.xlsx,.xls,.csv,.tsv'
+
+function isXlsx(name: string): boolean {
+  const n = name.toLowerCase()
+  return n.endsWith('.xlsx') || n.endsWith('.xls')
+}
 
 export function Dropzone() {
   const { t, locale } = useI18n()
@@ -58,10 +64,13 @@ export function Dropzone() {
               {t('selectedFile')} · {formatBytes(file.size, locale)}
             </p>
           </div>
-          <span className="ml-3 shrink-0 rounded-md bg-amber-100 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-            {t('comingSoon')}
-          </span>
         </div>
+      )}
+
+      {file && file.size > SOFT_WARN_BYTES && (
+        <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          ⚠ {t('largeFileWarn')} {isXlsx(file.name) ? t('xlsxLargeWarn') : t('recommendChromium')}
+        </p>
       )}
     </div>
   )

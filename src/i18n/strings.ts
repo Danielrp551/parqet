@@ -85,6 +85,10 @@ const es = {
   downloadAllZip: 'Descargar todo (.zip)',
   convertAnother: 'Convertir otro archivo',
   privacyExport: 'La conversión corre en tu dispositivo. Descarga directa a tu disco.',
+  capNoWorkers: 'Tu navegador no soporta Web Workers; la aplicación no puede funcionar. Usa un navegador moderno.',
+  largeFileWarn: 'Archivo grande: el procesamiento puede tardar.',
+  recommendChromium: 'Para archivos muy grandes se recomienda Chrome o Edge (streaming a disco).',
+  xlsxLargeWarn: 'Los Excel grandes se cargan en memoria; si falla, exporta la hoja como CSV.',
 } as const
 
 export type StringKey = keyof typeof es
@@ -170,6 +174,10 @@ const en: Record<StringKey, string> = {
   downloadAllZip: 'Download all (.zip)',
   convertAnother: 'Convert another file',
   privacyExport: 'Conversion runs on your device. Direct download to your disk.',
+  capNoWorkers: 'Your browser does not support Web Workers; the app cannot run. Use a modern browser.',
+  largeFileWarn: 'Large file: processing may take a while.',
+  recommendChromium: 'For very large files, Chrome or Edge is recommended (streaming to disk).',
+  xlsxLargeWarn: 'Large Excel files are loaded in memory; if it fails, export the sheet as CSV.',
 }
 
 export const dict: Record<Locale, Record<StringKey, string>> = { es, en }

@@ -1,73 +1,86 @@
-# React + TypeScript + Vite
+# Parquet Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Conversor de **Excel/CSV → Apache Parquet, 100 % en tu navegador**. Ningún byte del
+archivo sale del dispositivo: no hay backend, no hay subida, no hay telemetría.
 
-Currently, two official plugins are available:
+- 🔒 **Privacidad por diseño** — todo el procesamiento ocurre en el navegador. CSP
+  estricta con `connect-src 'none'` (cero egreso de red).
+- 📑 **Multi-hoja** — una pestaña por hoja de Excel; CSV es el caso de una sola hoja.
+- 🧠 **Detección de tipos** por columna, con confianza y estados
+  (OK / ambiguo / mixto / elegir tipo / vacía). La detección **sugiere**; tú decides.
+- ✏️ **Edición de tipos** por columna con **vista previa de conversión en vivo**
+  ("12 298 convierten · 12 → null").
+- ⚠️ **Errores por celda** localizados (hoja → columna → celda) con remediación:
+  convertir a null, mantener como texto, o bloquear.
+- 📦 **Exportación selectiva** — elige qué hojas y columnas exportar; un `.parquet`
+  por hoja o un único `.zip`.
+- 🐘 **Archivos grandes** — CSV de hasta ~2 GB vía streaming a OPFS (memoria acotada).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Stack
 
-## React Compiler
+- **Vite + React + TypeScript** (SPA estática).
+- **hyparquet-writer** (escritura Parquet, JS puro) + **hyparquet** (lectura/validación).
+- **SheetJS** (XLSX, modo denso) + **PapaParse** (CSV, streaming).
+- **Comlink** (Web Worker) · **Zustand** (estado) · **Tailwind CSS v4**.
+- **fflate** (empaquetado ZIP).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Desarrollo
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+pnpm install
+pnpm dev        # servidor de desarrollo
+pnpm test       # tests (Vitest)
+pnpm build      # build de producción (tsc -b && vite build)
+pnpm lint       # ESLint
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+> Nota: SheetJS se instala desde el CDN oficial (`cdn.sheetjs.com`); el paquete
+> `xlsx` de npm está congelado en una versión antigua con CVE.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Arquitectura (resumen)
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
 ```
+src/domain/    Lógica pura y testeada (sin React/DOM):
+  parquet-schema · parquet-encode · cast · inference · validate · export · stream-export
+src/workers/   Web Worker (Comlink): parseo + inferencia + conversión, fuera del hilo UI
+  parsers/csv · parsers/xlsx · opfs-parquet-writer (sink de streaming a OPFS)
+src/services/  Glue hilo-principal ↔ worker: workerClient · download · capabilities
+src/state/     Store Zustand (análisis + drafts editables por hoja/columna)
+src/components/ UI: Dropzone · SheetReview · SchemaGrid · TypeSelect · DataPreview · ExportPanel
+src/i18n/      Bilingüe ES/EN
+```
+
+**Flujo de datos:** el `File` se pasa al worker (los bytes quedan en disco y se leen
+perezosamente). El worker parsea una **muestra** (1000 filas) e infiere tipos para la
+revisión. Al exportar, el worker **re-parsea el archivo completo** (la muestra no basta
+para no perder datos), castea cada columna según el tipo y la política elegidos, y
+codifica a Parquet. El buffer vuelve al hilo principal como *transferable* (copia cero)
+y se descarga con `showSaveFilePicker` (Chromium) o un fallback de Blob.
+
+Para CSV grandes (> 64 MB) el worker usa el **camino de streaming**: lee por chunks,
+acumula columnas tipadas por row group y vuelca a un archivo Parquet en **OPFS** (disco
+del navegador), manteniendo la memoria acotada.
+
+## Garantía de no-egreso
+
+1. Sin backend ni endpoints; sin analytics ni SDK de errores.
+2. CSP estricta `connect-src 'none'` (inyectada en build y en `vercel.json`), que
+   prohíbe `fetch`/`XHR`/`WebSocket` tanto en el hilo principal como en el worker.
+3. El WASM (si se activa la vía opcional) se sirve desde el propio origen.
+
+## Despliegue
+
+Sitio estático. `pnpm build` genera `dist/`. En Vercel se publica como estático;
+`vercel.json` aplica la CSP y cabeceras de seguridad. El procesamiento sigue siendo
+100 % cliente: los archivos nunca se suben.
+
+## Roadmap
+
+- PWA / service worker para uso **offline** (prueba empírica de no-egreso).
+- Vía opcional **parquet-wasm** para compresión ZSTD/Brotli y decimal128.
+- Preview virtualizado para hojas muy anchas; accesibilidad por teclado completa.
+- Edición de precision/scale de decimales y formato de fecha/locale por columna.
+
+## Documentos de diseño
+
+- `docs/PHASE-0-parquet-spike.md` — de-risking del camino de escritura de Parquet.
