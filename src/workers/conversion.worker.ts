@@ -1,8 +1,8 @@
 import * as Comlink from 'comlink'
 import { encodeParquetBuffer } from '../domain/parquet-encode'
 import type { ColumnSpec, TypedValue } from '../domain/types'
-import type { ParsedWorkbook } from '../domain/raw-table'
 import { parseFileToWorkbook } from './parsers'
+import { analyzeWorkbook, type AnalyzedWorkbook } from '../domain/analysis'
 
 /**
  * API del worker de conversión. Todo el trabajo pesado (parseo, inferencia,
@@ -15,12 +15,13 @@ const api = {
   },
 
   /**
-   * Parsea el archivo a un workbook crudo (una RawTable por hoja, muestra
-   * acotada). El `File` viaja por structured-clone (barato: los bytes quedan en
-   * disco y se leen perezosamente).
+   * Parsea el archivo y lo analiza: una RawTable por hoja (muestra acotada) +
+   * perfiles de tipo inferidos por columna. El `File` viaja por structured-clone
+   * (barato: los bytes quedan en disco y se leen perezosamente).
    */
-  async analyze(file: File): Promise<ParsedWorkbook> {
-    return parseFileToWorkbook(file)
+  async analyze(file: File): Promise<AnalyzedWorkbook> {
+    const wb = await parseFileToWorkbook(file)
+    return analyzeWorkbook(wb)
   },
 
   /**

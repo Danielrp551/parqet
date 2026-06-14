@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Header } from './components/Header'
 import { Dropzone } from './components/Dropzone'
 import { EngineCheck } from './components/EngineCheck'
-import { SheetPreview } from './components/SheetPreview'
+import { SheetReview } from './components/SheetReview'
 import { useI18n } from './i18n/useI18n'
 import { useApp } from './state/store'
 import { getConversionWorker } from './services/workerClient'
@@ -11,7 +11,7 @@ function App() {
   const { t } = useI18n()
   const file = useApp((s) => s.file)
   const stage = useApp((s) => s.stage)
-  const setWorkbook = useApp((s) => s.setWorkbook)
+  const setAnalysis = useApp((s) => s.setAnalysis)
   const setError = useApp((s) => s.setError)
 
   // Al elegir un archivo, lo analizamos en el worker (fuera del hilo UI).
@@ -20,8 +20,8 @@ function App() {
     let cancelled = false
     getConversionWorker()
       .analyze(file)
-      .then((wb) => {
-        if (!cancelled) setWorkbook(wb)
+      .then((result) => {
+        if (!cancelled) setAnalysis(result)
       })
       .catch((err) => {
         console.error('[analyze] fallo:', err)
@@ -30,7 +30,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [file, setWorkbook, setError, t])
+  }, [file, setAnalysis, setError, t])
 
   return (
     <div className="flex min-h-full flex-col">
@@ -59,7 +59,7 @@ function App() {
           </div>
         )}
 
-        {stage === 'review' && <SheetPreview />}
+        {stage === 'review' && <SheetReview />}
 
         <EngineCheck />
       </main>
