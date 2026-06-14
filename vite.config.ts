@@ -1,7 +1,53 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+
+/**
+ * Content-Security-Policy estricta: la garantía central de "nada sale del
+ * dispositivo". `connect-src 'none'` prohíbe fetch/XHR/WebSocket/beacon, tanto en
+ * el hilo principal como en los Web Workers (que reciben esta CSP vía headers en
+ * producción). El build es JS puro, por eso NO necesita `wasm-unsafe-eval`
+ * (solo se añadiría tras el toggle del usuario para la vía opcional parquet-wasm).
+ *
+ * Mantener sincronizado con `vercel.json`.
+ */
+export const STRICT_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'none'",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ')
+
+/**
+ * Inyecta la CSP como <meta> SOLO en build. En dev se omite para no romper el
+ * HMR de Vite (que usa WebSocket / connect-src).
+ */
+function strictCspMeta(): Plugin {
+  return {
+    name: 'parquet-studio:strict-csp-meta',
+    apply: 'build',
+    transformIndexHtml(html) {
+      const tag = `    <meta http-equiv="Content-Security-Policy" content="${STRICT_CSP}" />\n`
+      return html.replace('</head>', `${tag}  </head>`)
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss(), strictCspMeta()],
+  worker: {
+    // Workers como módulos ES (necesario para imports + Comlink).
+    format: 'es',
+  },
+  build: {
+    target: 'es2022',
+  },
 })

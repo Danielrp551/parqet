@@ -1,0 +1,61 @@
+import * as Comlink from 'comlink'
+import { encodeParquetBuffer } from '../domain/parquet-encode'
+import type { ColumnSpec, TypedValue } from '../domain/types'
+
+/**
+ * API del worker de conversión. Todo el trabajo pesado (parseo, inferencia,
+ * codificación) vive aquí para no bloquear la UI. Crecerá con `analyze(file)` y
+ * `convert(plan)` en fases siguientes.
+ */
+const api = {
+  ping(): 'pong' {
+    return 'pong'
+  },
+
+  /**
+   * Genera un Parquet de prueba con todos los TargetType y lo devuelve como
+   * bytes transferibles (copia cero). Sirve para verificar el camino completo
+   * worker → encode → descarga en el navegador.
+   */
+  convertDemo(rowCount = 1000): ArrayBuffer {
+    const specs: ColumnSpec[] = [
+      { name: 'id', type: 'int64', nullable: false },
+      { name: 'flag', type: 'boolean', nullable: true },
+      { name: 'amount', type: 'float64', nullable: true },
+      { name: 'price', type: 'decimal', nullable: true, decimal: { precision: 12, scale: 2 } },
+      { name: 'label', type: 'string', nullable: true },
+      { name: 'day', type: 'date', nullable: false },
+      { name: 'created_at', type: 'timestamp', nullable: false },
+    ]
+
+    const id: TypedValue[] = []
+    const flag: TypedValue[] = []
+    const amount: TypedValue[] = []
+    const price: TypedValue[] = []
+    const label: TypedValue[] = []
+    const day: TypedValue[] = []
+    const createdAt: TypedValue[] = []
+
+    const baseDay = Date.UTC(2026, 0, 1)
+    const baseTs = Date.UTC(2026, 0, 1, 9, 0, 0)
+    for (let i = 0; i < rowCount; i++) {
+      id.push(5_000_000_000n + BigInt(i))
+      flag.push(i % 7 === 0 ? null : i % 2 === 0)
+      amount.push(i % 11 === 0 ? null : i * 1.5 - 100.25)
+      price.push(i % 13 === 0 ? null : Math.round(i * 3.07 * 100) / 100)
+      label.push(i % 5 === 0 ? null : `fila-${i}`)
+      day.push(new Date(baseDay + i * 86_400_000))
+      createdAt.push(new Date(baseTs + i * 1000))
+    }
+
+    const buffer = encodeParquetBuffer({
+      specs,
+      columns: [id, flag, amount, price, label, day, createdAt],
+    })
+    return Comlink.transfer(buffer, [buffer])
+  },
+}
+
+export type ConversionApi = typeof api
+
+Comlink.expose(api)
