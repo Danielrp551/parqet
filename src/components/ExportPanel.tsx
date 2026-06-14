@@ -51,12 +51,16 @@ export function ExportPanel() {
     setPhase('busy')
     try {
       const used = new Set<string>()
-      const sheets: SheetExportPlan[] = qualifying.map(({ d, i }) => ({
-        sheetIndex: i,
-        sheetName: analysis.sheets[i].table.sheetName,
-        fileName: sheetFileName(analysis.sheets[i].table.sheetName, used),
-        columns: d.columns,
-      }))
+      const sheets: SheetExportPlan[] = qualifying.map(({ d, i }) => {
+        const table = analysis.sheets[i].table
+        return {
+          sheetIndex: i,
+          sheetName: table.sheetName,
+          fileName: sheetFileName(table.sheetName, used),
+          columns: d.columns,
+          skipRows: table.headerRowIndex >= 0 ? table.headerRowIndex + 1 : 0,
+        }
+      })
       const plan: ExportPlan = { sheets, codec }
 
       const results: SheetExportResult[] = await getConversionWorker().convert(file, plan)

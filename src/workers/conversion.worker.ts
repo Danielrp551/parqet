@@ -1,11 +1,16 @@
 import * as Comlink from 'comlink'
 import { encodeParquetBuffer } from '../domain/parquet-encode'
 import type { ColumnSpec, TypedValue } from '../domain/types'
-import { parseFileToWorkbook, parseCsvFile, parseXlsxBuffer, isCsvLike } from './parsers'
+import { parseFileToWorkbook, parseCsvFile, parseXlsxBuffer, isCsvLike, streamCsvFile } from './parsers'
 import { analyzeWorkbook, type AnalyzedWorkbook } from '../domain/analysis'
 import type { RawTable } from '../domain/raw-table'
-import { exportSheet, type ExportPlan, type SheetExportResult } from '../domain/export'
+import { exportSheet, type ExportPlan, type SheetExportResult, type SheetExportPlan } from '../domain/export'
 import { DEFAULT_CONFIG } from '../domain/config'
+import { StreamingSheetEncoder } from '../domain/stream-export'
+import { createOpfsParquetSink, type SyncAccessHandleLike } from './opfs-parquet-writer'
+
+/** Umbral para usar el camino de streaming (CSV grandes). */
+const LARGE_CSV_BYTES = 64 * 1024 * 1024
 
 /**
  * API del worker de conversión. Todo el trabajo pesado (parseo, inferencia,
@@ -33,6 +38,12 @@ const api = {
    * devuelve un Parquet por hoja como bytes transferibles (copia cero).
    */
   async convert(file: File, plan: ExportPlan): Promise<SheetExportResult[]> {
+    // CSV grande + OPFS disponible → streaming (memoria acotada).
+    if (isCsvLike(file) && file.size > LARGE_CSV_BYTES && opfsAvailable() && plan.sheets[0]) {
+      const result = await convertCsvStreaming(file, plan.sheets[0], plan.codec)
+      return Comlink.transfer([result], [result.bytes])
+    }
+
     let fullSheets: RawTable[]
     if (isCsvLike(file)) {
       fullSheets = [await parseCsvFile(file, { maxRows: 0, sheetName: file.name })]
@@ -101,5 +112,76 @@ const api = {
 }
 
 export type ConversionApi = typeof api
+
+function opfsAvailable(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    !!(navigator as Navigator & { storage?: { getDirectory?: unknown } }).storage?.getDirectory &&
+    typeof FileSystemFileHandle !== 'undefined' &&
+    'createSyncAccessHandle' in FileSystemFileHandle.prototype
+  )
+}
+
+interface SyncReadHandle extends SyncAccessHandleLike {
+  read(buffer: ArrayBufferView, options?: { at?: number }): number
+}
+
+/**
+ * Convierte un CSV grande por STREAMING a un archivo Parquet en OPFS y devuelve
+ * sus bytes. La entrada se lee por chunks (PapaParse) y la salida se vuelca por
+ * row group al OPFS: la memoria queda acotada. El Parquet resultante (comprimido)
+ * suele caber en memoria para la descarga.
+ */
+async function convertCsvStreaming(
+  file: File,
+  sheetPlan: SheetExportPlan,
+  codec: ExportPlan['codec'],
+): Promise<SheetExportResult> {
+  const root = await (navigator as unknown as {
+    storage: { getDirectory(): Promise<FileSystemDirectoryHandle> }
+  }).storage.getDirectory()
+  const tmpName = `pq-studio-${Date.now()}.parquet`
+  const fileHandle = await root.getFileHandle(tmpName, { create: true })
+  const handle = (await (
+    fileHandle as FileSystemFileHandle & { createSyncAccessHandle(): Promise<SyncReadHandle> }
+  ).createSyncAccessHandle()) as SyncReadHandle
+
+  try {
+    handle.truncate(0)
+    const sink = createOpfsParquetSink(handle)
+    const encoder = new StreamingSheetEncoder(sheetPlan.columns, sink, DEFAULT_CONFIG, codec)
+
+    let rowIndex = 0
+    const skip = sheetPlan.skipRows
+    await streamCsvFile(file, (fields) => {
+      if (rowIndex++ < skip) return
+      encoder.pushStringRow(fields)
+    })
+    encoder.finish()
+    handle.flush()
+
+    const size = handle.getSize()
+    const view = new Uint8Array(size)
+    handle.read(view, { at: 0 })
+    handle.close()
+    await root.removeEntry(tmpName).catch(() => {})
+
+    return {
+      sheetName: sheetPlan.sheetName,
+      fileName: sheetPlan.fileName,
+      bytes: view.buffer,
+      rowCount: encoder.totalRows,
+      columnCount: sheetPlan.columns.filter((c) => c.included).length,
+    }
+  } catch (err) {
+    try {
+      handle.close()
+    } catch {
+      /* noop */
+    }
+    await root.removeEntry(tmpName).catch(() => {})
+    throw err
+  }
+}
 
 Comlink.expose(api)

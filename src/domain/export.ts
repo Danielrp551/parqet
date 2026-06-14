@@ -15,6 +15,8 @@ export interface SheetExportPlan {
   fileName: string
   /** Drafts de TODAS las columnas (se exportan solo las incluidas). */
   columns: ColumnDraft[]
+  /** Filas de cabecera a saltar en el camino de streaming (CSV). */
+  skipRows: number
 }
 
 export interface ExportPlan {

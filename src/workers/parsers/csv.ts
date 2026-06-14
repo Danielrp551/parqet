@@ -56,6 +56,30 @@ function resultToRawTable(result: Papa.ParseResult<string[]>, opts: CsvParseOpti
 }
 
 /**
+ * Lee un `File` CSV por STREAMING (modo chunk de PapaParse), invocando `onRow`
+ * por cada fila sin cargar el archivo completo en memoria. Para la conversión de
+ * archivos grandes (objetivo 2 GB).
+ */
+export function streamCsvFile(
+  file: File,
+  onRow: (fields: string[]) => void,
+  opts: { delimiter?: string } = {},
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    Papa.parse<string[]>(file, {
+      delimiter: opts.delimiter ?? '',
+      dynamicTyping: false,
+      skipEmptyLines: 'greedy',
+      chunk: (result) => {
+        for (const row of result.data) onRow(row)
+      },
+      complete: () => resolve(),
+      error: (err) => reject(err),
+    })
+  })
+}
+
+/**
  * Parsea un `File` CSV en el navegador leyendo SOLO lo necesario para la muestra
  * (PapaParse `preview`), sin cargar el archivo entero. Para la conversión
  * completa de archivos grandes se usará el modo `chunk` (Fase 5).

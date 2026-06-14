@@ -5,7 +5,7 @@ import { parseXlsxBuffer } from './xlsx'
 /** Filas de muestra por hoja para preview + inferencia. */
 export const SAMPLE_ROWS = 1000
 
-export { parseCsvText, parseCsvFile, decodeCsvBuffer } from './csv'
+export { parseCsvText, parseCsvFile, decodeCsvBuffer, streamCsvFile } from './csv'
 export { parseXlsxBuffer } from './xlsx'
 
 export function isCsvLike(file: File): boolean {
