@@ -1,8 +1,11 @@
 import * as Comlink from 'comlink'
 import { encodeParquetBuffer } from '../domain/parquet-encode'
 import type { ColumnSpec, TypedValue } from '../domain/types'
-import { parseFileToWorkbook } from './parsers'
+import { parseFileToWorkbook, parseCsvFile, parseXlsxBuffer, isCsvLike } from './parsers'
 import { analyzeWorkbook, type AnalyzedWorkbook } from '../domain/analysis'
+import type { RawTable } from '../domain/raw-table'
+import { exportSheet, type ExportPlan, type SheetExportResult } from '../domain/export'
+import { DEFAULT_CONFIG } from '../domain/config'
 
 /**
  * API del worker de conversión. Todo el trabajo pesado (parseo, inferencia,
@@ -22,6 +25,35 @@ const api = {
   async analyze(file: File): Promise<AnalyzedWorkbook> {
     const wb = await parseFileToWorkbook(file)
     return analyzeWorkbook(wb)
+  },
+
+  /**
+   * Convierte a Parquet según el plan. RE-PARSEA EL ARCHIVO COMPLETO (no la
+   * muestra), castea las columnas incluidas de cada hoja seleccionada y
+   * devuelve un Parquet por hoja como bytes transferibles (copia cero).
+   */
+  async convert(file: File, plan: ExportPlan): Promise<SheetExportResult[]> {
+    let fullSheets: RawTable[]
+    if (isCsvLike(file)) {
+      fullSheets = [await parseCsvFile(file, { maxRows: 0, sheetName: file.name })]
+    } else {
+      fullSheets = parseXlsxBuffer(await file.arrayBuffer(), { maxRows: 0 })
+    }
+
+    const results: SheetExportResult[] = []
+    for (const sheetPlan of plan.sheets) {
+      const table = fullSheets[sheetPlan.sheetIndex]
+      if (!table) continue
+      const result = exportSheet(table, sheetPlan.columns, DEFAULT_CONFIG, plan.codec)
+      result.fileName = sheetPlan.fileName
+      result.sheetName = sheetPlan.sheetName
+      results.push(result)
+    }
+
+    return Comlink.transfer(
+      results,
+      results.map((r) => r.bytes),
+    )
   },
 
   /**

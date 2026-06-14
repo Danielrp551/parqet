@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { Header } from './components/Header'
 import { Dropzone } from './components/Dropzone'
-import { EngineCheck } from './components/EngineCheck'
 import { SheetReview } from './components/SheetReview'
 import { useI18n } from './i18n/useI18n'
 import { useApp } from './state/store'
@@ -60,8 +59,6 @@ function App() {
         )}
 
         {stage === 'review' && <SheetReview />}
-
-        <EngineCheck />
       </main>
 
       <footer className="border-t border-zinc-200 py-5 text-center text-xs text-zinc-400 dark:border-zinc-800">

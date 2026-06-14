@@ -2,6 +2,7 @@ import { useApp } from '../state/store'
 import { useI18n } from '../i18n/useI18n'
 import { SchemaGrid } from './SchemaGrid'
 import { DataPreview } from './DataPreview'
+import { ExportPanel } from './ExportPanel'
 import { useAllValidations } from '../hooks/useValidation'
 import type { SheetValidation } from '../domain/validate'
 
@@ -87,12 +88,9 @@ export function SheetReview() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-zinc-400">
-        <span>{sheet.table.truncated ? t('truncatedNote') : t('sampleNote')}</span>
-        <span className="rounded-md bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-          {t('exportComingSoon')}
-        </span>
-      </div>
+      <p className="text-xs text-zinc-400">{sheet.table.truncated ? t('truncatedNote') : t('sampleNote')}</p>
+
+      <ExportPanel />
     </section>
   )
 }

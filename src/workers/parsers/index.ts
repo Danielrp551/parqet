@@ -8,7 +8,7 @@ export const SAMPLE_ROWS = 1000
 export { parseCsvText, parseCsvFile, decodeCsvBuffer } from './csv'
 export { parseXlsxBuffer } from './xlsx'
 
-function isCsvLike(file: File): boolean {
+export function isCsvLike(file: File): boolean {
   const name = file.name.toLowerCase()
   return (
     name.endsWith('.csv') ||

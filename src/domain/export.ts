@@ -1,0 +1,91 @@
+import type { RawTable } from './raw-table'
+import { EMPTY_CELL } from './raw-table'
+import type { ColumnSpec, TypedValue } from './types'
+import type { ColumnDraft } from './schema-draft'
+import { DEFAULT_DECIMAL } from './schema-draft'
+import type { InferenceConfig } from './config'
+import { castColumn } from './validate'
+import { encodeParquetBuffer, type CompressionCodec } from './parquet-encode'
+
+export interface SheetExportPlan {
+  /** Índice de la hoja en el workbook completo. */
+  sheetIndex: number
+  sheetName: string
+  /** Nombre de archivo de salida (ej. "orders.parquet"). */
+  fileName: string
+  /** Drafts de TODAS las columnas (se exportan solo las incluidas). */
+  columns: ColumnDraft[]
+}
+
+export interface ExportPlan {
+  sheets: SheetExportPlan[]
+  codec: CompressionCodec
+}
+
+export interface SheetExportResult {
+  sheetName: string
+  fileName: string
+  bytes: ArrayBuffer
+  rowCount: number
+  columnCount: number
+}
+
+/**
+ * Castea las columnas incluidas de una hoja COMPLETA y la codifica a Parquet.
+ * El spec se construye desde el resultado del casteo (effectiveType/effectiveNullable),
+ * de modo que el esquema siempre coincide con los valores producidos
+ * (p. ej. keepString → texto; coerceNull → auto-nullable).
+ */
+export function exportSheet(
+  table: RawTable,
+  columns: ColumnDraft[],
+  config: InferenceConfig,
+  codec: CompressionCodec,
+): SheetExportResult {
+  const included = columns.filter((c) => c.included)
+  if (included.length === 0) {
+    throw new Error(`La hoja "${table.sheetName}" no tiene columnas seleccionadas.`)
+  }
+
+  const specs: ColumnSpec[] = []
+  const data: TypedValue[][] = []
+
+  for (const col of included) {
+    const cells = table.rows.map((r) => r[col.index] ?? EMPTY_CELL)
+    const cast = castColumn(cells, col, col.index, config)
+    specs.push({
+      name: col.name,
+      type: cast.effectiveType,
+      nullable: cast.effectiveNullable,
+      ...(cast.effectiveType === 'decimal' ? { decimal: col.decimal ?? DEFAULT_DECIMAL } : {}),
+    })
+    data.push(cast.values)
+  }
+
+  const bytes = encodeParquetBuffer({ specs, columns: data, codec })
+  return {
+    sheetName: table.sheetName,
+    fileName: '', // lo asigna el llamador desde el plan
+    bytes,
+    rowCount: table.rowCount,
+    columnCount: included.length,
+  }
+}
+
+/** Sanitiza un nombre de hoja a un nombre de archivo .parquet seguro. */
+export function sheetFileName(sheetName: string, used: Set<string>): string {
+  let base = sheetName
+    .replace(/\.[^.]+$/, '') // quita extensión si la hubiera (CSV usa el nombre del archivo)
+    .replace(/[^\p{L}\p{N}_-]+/gu, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase()
+  if (!base) base = 'hoja'
+  let name = `${base}.parquet`
+  let i = 2
+  while (used.has(name)) {
+    name = `${base}_${i}.parquet`
+    i++
+  }
+  used.add(name)
+  return name
+}

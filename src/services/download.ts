@@ -1,6 +1,7 @@
 export type SaveResult = 'saved' | 'downloaded' | 'canceled'
 
 const PARQUET_MIME = 'application/vnd.apache.parquet'
+const ZIP_MIME = 'application/zip'
 
 interface SaveFilePickerWindow {
   showSaveFilePicker?: (options?: {
@@ -15,23 +16,25 @@ interface SaveFilePickerWindow {
 }
 
 /**
- * Guarda bytes Parquet en disco. En Chromium usa `showSaveFilePicker` (permite
- * elegir ubicación y, a futuro, streaming de salida). En el resto cae a la
+ * Guarda bytes en disco. En Chromium usa `showSaveFilePicker`; en el resto cae a
  * descarga clásica vía Blob URL + <a download>. Nunca hay red de por medio.
  */
-export async function saveParquet(
+export async function saveBytes(
   filename: string,
   data: ArrayBuffer | Uint8Array,
+  mime: string,
+  usePicker = true,
 ): Promise<SaveResult> {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data)
-  const blob = new Blob([bytes], { type: PARQUET_MIME })
+  const blob = new Blob([bytes], { type: mime })
+  const ext = filename.slice(filename.lastIndexOf('.')) || ''
 
   const picker = (window as unknown as SaveFilePickerWindow).showSaveFilePicker
-  if (typeof picker === 'function') {
+  if (usePicker && typeof picker === 'function') {
     try {
       const handle = await picker({
         suggestedName: filename,
-        types: [{ description: 'Apache Parquet', accept: { [PARQUET_MIME]: ['.parquet'] } }],
+        types: ext ? [{ description: mime, accept: { [mime]: [ext] } }] : undefined,
       })
       const writable = await handle.createWritable()
       await writable.write(blob)
@@ -39,7 +42,7 @@ export async function saveParquet(
       return 'saved'
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return 'canceled'
-      // Cualquier otro fallo del picker: caemos al método clásico.
+      // cualquier otro fallo: caemos al método clásico
     }
   }
 
@@ -52,4 +55,16 @@ export async function saveParquet(
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
   return 'downloaded'
+}
+
+export function saveParquet(
+  filename: string,
+  data: ArrayBuffer | Uint8Array,
+  usePicker = true,
+): Promise<SaveResult> {
+  return saveBytes(filename, data, PARQUET_MIME, usePicker)
+}
+
+export function saveZip(filename: string, data: ArrayBuffer | Uint8Array): Promise<SaveResult> {
+  return saveBytes(filename, data, ZIP_MIME)
 }

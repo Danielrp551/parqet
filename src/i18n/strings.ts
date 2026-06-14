@@ -70,6 +70,21 @@ const es = {
   sheetBlocking: 'columna(s) con errores bloqueantes — elige cómo resolver',
   sheetCoerced: 'celda(s) se convertirán a null',
   cellErrorTitle: 'No se puede convertir al tipo elegido',
+  exportTitle: 'Exportar a Parquet',
+  compression: 'Compresión',
+  outputMode: 'Salida',
+  outputZip: 'Un ZIP',
+  outputFiles: 'Un archivo por hoja',
+  convertBtn: 'Convertir y descargar',
+  converting: 'Convirtiendo…',
+  exportBlocked: 'Resuelve los errores bloqueantes antes de exportar',
+  exportNoSheets: 'Selecciona al menos una hoja con columnas',
+  exportDone: 'Listo — convertido en tu dispositivo',
+  exportError: 'Error al convertir el archivo',
+  download: 'Descargar',
+  downloadAllZip: 'Descargar todo (.zip)',
+  convertAnother: 'Convertir otro archivo',
+  privacyExport: 'La conversión corre en tu dispositivo. Descarga directa a tu disco.',
 } as const
 
 export type StringKey = keyof typeof es
@@ -140,6 +155,21 @@ const en: Record<StringKey, string> = {
   sheetBlocking: 'column(s) with blocking errors — choose how to resolve',
   sheetCoerced: 'cell(s) will become null',
   cellErrorTitle: 'Cannot convert to the chosen type',
+  exportTitle: 'Export to Parquet',
+  compression: 'Compression',
+  outputMode: 'Output',
+  outputZip: 'One ZIP',
+  outputFiles: 'One file per sheet',
+  convertBtn: 'Convert and download',
+  converting: 'Converting…',
+  exportBlocked: 'Resolve the blocking errors before exporting',
+  exportNoSheets: 'Select at least one sheet with columns',
+  exportDone: 'Done — converted on your device',
+  exportError: 'Failed to convert the file',
+  download: 'Download',
+  downloadAllZip: 'Download all (.zip)',
+  convertAnother: 'Convert another file',
+  privacyExport: 'Conversion runs on your device. Direct download to your disk.',
 }
 
 export const dict: Record<Locale, Record<StringKey, string>> = { es, en }
