@@ -6,6 +6,7 @@ import {
   draftsFromAnalysis,
   DEFAULT_DECIMAL,
   type SheetDraft,
+  type OnErrorPolicy,
 } from '../domain/schema-draft'
 
 export type Theme = 'light' | 'dark'
@@ -37,6 +38,7 @@ interface AppState {
   setColumnType: (sheet: number, col: number, type: TargetType) => void
   setColumnNullable: (sheet: number, col: number, nullable: boolean) => void
   setColumnDecimal: (sheet: number, col: number, decimal: DecimalOptions) => void
+  setColumnOnError: (sheet: number, col: number, onError: OnErrorPolicy) => void
   toggleColumnIncluded: (sheet: number, col: number) => void
   toggleSheetIncluded: (sheet: number) => void
 }
@@ -90,6 +92,8 @@ export const useApp = create<AppState>((set, get) => ({
     set((s) => updateColumn(s, sheet, col, (c) => ({ ...c, nullable }))),
   setColumnDecimal: (sheet, col, decimal) =>
     set((s) => updateColumn(s, sheet, col, (c) => ({ ...c, decimal }))),
+  setColumnOnError: (sheet, col, onError) =>
+    set((s) => updateColumn(s, sheet, col, (c) => ({ ...c, onError }))),
   toggleColumnIncluded: (sheet, col) =>
     set((s) => updateColumn(s, sheet, col, (c) => ({ ...c, included: !c.included }))),
   toggleSheetIncluded: (sheet) =>

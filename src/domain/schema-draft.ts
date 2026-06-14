@@ -2,6 +2,9 @@ import type { TargetType, DecimalOptions, ColumnSpec } from './types'
 import type { ColumnProfile } from './inference'
 import type { AnalyzedWorkbook } from './analysis'
 
+/** Qué hacer con las celdas que no se pueden castear al tipo elegido. */
+export type OnErrorPolicy = 'coerceNull' | 'keepString' | 'abort'
+
 /** Estado editable por el usuario de una columna (fuente de verdad del export). */
 export interface ColumnDraft {
   name: string
@@ -10,6 +13,8 @@ export interface ColumnDraft {
   nullable: boolean
   decimal?: DecimalOptions
   included: boolean
+  /** Política ante celdas no parseables. Por defecto 'coerceNull'. */
+  onError: OnErrorPolicy
 }
 
 export interface SheetDraft {
@@ -27,6 +32,7 @@ export function draftFromProfile(p: ColumnProfile): ColumnDraft {
     nullable: p.nullable,
     decimal: p.decimal,
     included: true,
+    onError: 'coerceNull',
   }
 }
 

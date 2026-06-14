@@ -1,4 +1,5 @@
 import { cellText, type RawCellKind, type RawTable } from '../domain/raw-table'
+import type { ColumnStatus } from '../domain/validate'
 
 const PREVIEW_ROWS = 8
 
@@ -11,7 +12,19 @@ const KIND_COLOR: Record<RawCellKind, string> = {
   empty: 'text-zinc-300 dark:text-zinc-600',
 }
 
-export function DataPreview({ table }: { table: RawTable }) {
+const MARK_BG: Record<ColumnStatus, string> = {
+  ok: '',
+  warn: 'bg-amber-100/70 dark:bg-amber-500/15',
+  error: 'bg-red-100/70 dark:bg-red-500/20',
+}
+
+export function DataPreview({
+  table,
+  cellMarks,
+}: {
+  table: RawTable
+  cellMarks?: Map<string, ColumnStatus>
+}) {
   if (table.rowCount === 0) return null
   return (
     <div className="overflow-x-auto">
@@ -30,11 +43,14 @@ export function DataPreview({ table }: { table: RawTable }) {
           {table.rows.slice(0, PREVIEW_ROWS).map((row, r) => (
             <tr key={r} className="border-b border-zinc-100 dark:border-zinc-800/60">
               <td className="px-2 py-1 text-right font-mono text-zinc-300 dark:text-zinc-600">{r + 1}</td>
-              {row.map((cell, c) => (
-                <td key={c} className={`px-2 py-1 font-mono ${KIND_COLOR[cell.kind]}`}>
-                  <span className="block max-w-[12rem] truncate">{truncate(cellText(cell))}</span>
-                </td>
-              ))}
+              {row.map((cell, c) => {
+                const mark = cellMarks?.get(`${r}:${c}`)
+                return (
+                  <td key={c} className={`px-2 py-1 font-mono ${KIND_COLOR[cell.kind]} ${mark ? MARK_BG[mark] : ''}`}>
+                    <span className="block max-w-[12rem] truncate">{truncate(cellText(cell))}</span>
+                  </td>
+                )
+              })}
             </tr>
           ))}
         </tbody>

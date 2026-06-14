@@ -61,6 +61,15 @@ const es = {
   dataPreviewTitle: 'Datos',
   reviewTitle: 'Revisa y ajusta los tipos',
   exportComingSoon: 'La exportación a Parquet llega en la siguiente fase.',
+  onErrorLabel: 'Si no parsea',
+  remNull: '→ null',
+  remString: 'Texto',
+  remAbort: 'Bloquear',
+  colErrorsSuffix: 'no parsean',
+  sheetReady: 'Lista para exportar',
+  sheetBlocking: 'columna(s) con errores bloqueantes — elige cómo resolver',
+  sheetCoerced: 'celda(s) se convertirán a null',
+  cellErrorTitle: 'No se puede convertir al tipo elegido',
 } as const
 
 export type StringKey = keyof typeof es
@@ -122,6 +131,15 @@ const en: Record<StringKey, string> = {
   dataPreviewTitle: 'Data',
   reviewTitle: 'Review and adjust the types',
   exportComingSoon: 'Parquet export arrives in the next phase.',
+  onErrorLabel: 'If it fails',
+  remNull: '→ null',
+  remString: 'Text',
+  remAbort: 'Block',
+  colErrorsSuffix: "don't parse",
+  sheetReady: 'Ready to export',
+  sheetBlocking: 'column(s) with blocking errors — choose how to resolve',
+  sheetCoerced: 'cell(s) will become null',
+  cellErrorTitle: 'Cannot convert to the chosen type',
 }
 
 export const dict: Record<Locale, Record<StringKey, string>> = { es, en }

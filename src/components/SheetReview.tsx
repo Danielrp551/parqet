@@ -2,7 +2,8 @@ import { useApp } from '../state/store'
 import { useI18n } from '../i18n/useI18n'
 import { SchemaGrid } from './SchemaGrid'
 import { DataPreview } from './DataPreview'
-import type { AnalyzedSheet } from '../domain/analysis'
+import { useAllValidations } from '../hooks/useValidation'
+import type { SheetValidation } from '../domain/validate'
 
 export function SheetReview() {
   const { t } = useI18n()
@@ -11,16 +12,17 @@ export function SheetReview() {
   const activeSheet = useApp((s) => s.activeSheet)
   const setActiveSheet = useApp((s) => s.setActiveSheet)
   const toggleSheetIncluded = useApp((s) => s.toggleSheetIncluded)
+  const validations = useAllValidations()
 
   if (!analysis) return null
   const sheet = analysis.sheets[activeSheet] ?? analysis.sheets[0]
-  if (!sheet) return null
+  const validation = validations[activeSheet]
+  if (!sheet || !validation) return null
 
   return (
     <section className="space-y-4">
       <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('reviewTitle')}</h2>
 
-      {/* Pestañas por hoja con casilla de inclusión */}
       {analysis.sheets.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {analysis.sheets.map((s, i) => {
@@ -33,7 +35,7 @@ export function SheetReview() {
                   active
                     ? 'border-brand-500 bg-brand-50 dark:bg-brand-600/10'
                     : 'border-zinc-200 hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800'
-                }`}
+                } ${included ? '' : 'opacity-50'}`}
               >
                 <input
                   type="checkbox"
@@ -44,7 +46,7 @@ export function SheetReview() {
                   aria-label={`${t('colInclude')} ${s.table.sheetName}`}
                 />
                 <button type="button" onClick={() => setActiveSheet(i)} className="flex items-center gap-1.5">
-                  <StatusDot sheet={s} />
+                  <StatusDot validation={validations[i]} />
                   <span className={active ? 'font-medium' : ''}>{s.table.sheetName}</span>
                   <span className="font-mono text-xs text-zinc-400">{s.table.columnCount}</span>
                 </button>
@@ -66,6 +68,7 @@ export function SheetReview() {
               ? `${t('headerRow')} ${sheet.table.headerRowIndex + 1}`
               : t('headerSynthetic')}
           </span>
+          <ReadySummary validation={validation} />
         </div>
 
         {sheet.table.warnings.length > 0 && (
@@ -76,11 +79,11 @@ export function SheetReview() {
           </ul>
         )}
 
-        <SchemaGrid sheetIndex={activeSheet} />
+        <SchemaGrid sheetIndex={activeSheet} validation={validation} />
 
         <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">{t('dataPreviewTitle')}</p>
-          <DataPreview table={sheet.table} />
+          <DataPreview table={sheet.table} cellMarks={validation.cellMarks} />
         </div>
       </div>
 
@@ -94,13 +97,36 @@ export function SheetReview() {
   )
 }
 
-function StatusDot({ sheet }: { sheet: AnalyzedSheet }) {
-  const hasUndetected = sheet.profiles.some((p) => p.state === 'undetected')
-  const hasWarn = sheet.profiles.some((p) => p.state === 'mixed' || p.state === 'ambiguous')
-  const color = hasUndetected
-    ? 'bg-red-500'
-    : hasWarn
-      ? 'bg-amber-500'
-      : 'bg-emerald-500'
+function ReadySummary({ validation }: { validation: SheetValidation }) {
+  const { t } = useI18n()
+  if (validation.blockingColumns > 0) {
+    return (
+      <span className="rounded-md bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
+        ✖ {validation.blockingColumns} {t('sheetBlocking')}
+      </span>
+    )
+  }
+  if (validation.totalCoercedToNull > 0) {
+    return (
+      <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+        ⚠ {validation.totalCoercedToNull} {t('sheetCoerced')}
+      </span>
+    )
+  }
+  return (
+    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+      ✓ {t('sheetReady')}
+    </span>
+  )
+}
+
+function StatusDot({ validation }: { validation?: SheetValidation }) {
+  const color = !validation
+    ? 'bg-emerald-500'
+    : validation.blockingColumns > 0
+      ? 'bg-red-500'
+      : validation.warnColumns > 0
+        ? 'bg-amber-500'
+        : 'bg-emerald-500'
   return <span className={`inline-block h-2 w-2 rounded-full ${color}`} />
 }
