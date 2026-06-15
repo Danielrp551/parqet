@@ -29,10 +29,14 @@ archivo sale del dispositivo: no hay backend, no hay subida, no hay telemetría.
 ```bash
 pnpm install
 pnpm dev        # servidor de desarrollo
-pnpm test       # tests (Vitest)
+pnpm test       # tests unitarios de dominio (Vitest)
 pnpm build      # build de producción (tsc -b && vite build)
 pnpm lint       # ESLint
+pnpm test:e2e   # e2e en navegador (Playwright; requiere `pnpm build` previo)
 ```
+
+El e2e verifica el flujo real en Chromium headless contra el build de producción
+(con la CSP estricta): cargar CSV → revisión de tipos → conversión a Parquet.
 
 > Nota: SheetJS se instala desde el CDN oficial (`cdn.sheetjs.com`); el paquete
 > `xlsx` de npm está congelado en una versión antigua con CVE.

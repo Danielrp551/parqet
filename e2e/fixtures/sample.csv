@@ -1,0 +1,6 @@
+id,name,amount,active,joined
+1,Alice,12.50,true,2026-01-15
+2,Bob,9.99,false,2026-02-20
+3,Carol,,yes,2026-03-01
+4,Dan,150.00,no,2026-03-15
+5,Eve,7.25,true,2026-04-02

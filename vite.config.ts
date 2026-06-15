@@ -30,11 +30,17 @@ export const STRICT_CSP = [
  * HMR de Vite (que usa WebSocket / connect-src).
  */
 function strictCspMeta(): Plugin {
+  // `frame-ancestors` (y report-uri/sandbox) se IGNORAN vía <meta>; solo valen
+  // como header HTTP. Se quedan en vercel.json; aquí se omiten para no ensuciar
+  // la consola con avisos.
+  const metaCsp = STRICT_CSP.split('; ')
+    .filter((d) => !d.startsWith('frame-ancestors'))
+    .join('; ')
   return {
     name: 'parquet-studio:strict-csp-meta',
     apply: 'build',
     transformIndexHtml(html) {
-      const tag = `    <meta http-equiv="Content-Security-Policy" content="${STRICT_CSP}" />\n`
+      const tag = `    <meta http-equiv="Content-Security-Policy" content="${metaCsp}" />\n`
       return html.replace('</head>', `${tag}  </head>`)
     },
   }
