@@ -12,8 +12,8 @@ import { buildCompressors, codecNeedsWasm } from '../domain/compressors'
 import type { CompressionCodec, CompressorMap } from '../domain/parquet-encode'
 import { getZstdCompressor } from './zstd'
 
-/** Progreso de conversión (filas procesadas de la hoja en curso). */
-export type ProgressFn = (info: { sheet: string; rows: number }) => void
+/** Progreso de conversión. `reading` = parseando el Excel (bloqueante, sin filas aún). */
+export type ProgressFn = (info: { sheet: string; rows: number; phase?: 'reading' | 'writing' }) => void
 
 /** Umbral para usar el camino de streaming (archivos grandes). Aplica a CSV y XLSX. */
 const LARGE_CSV_BYTES = 32 * 1024 * 1024
@@ -256,17 +256,26 @@ async function convertXlsxStreaming(
   compressors: CompressorMap,
   onProgress?: ProgressFn,
 ): Promise<SheetExportResult[]> {
-  const reader = await openXlsx(await file.arrayBuffer())
+  // Avisar la fase de lectura: XLSX.read es síncrono y bloqueante (decenas de
+  // segundos con archivos grandes), durante el cual no se pueden emitir filas.
+  onProgress?.({ sheet: sheetPlans[0]?.sheetName ?? '', rows: 0, phase: 'reading' })
+  // Parsear SOLO las hojas a exportar (no todo el libro).
+  const reader = await openXlsx(
+    await file.arrayBuffer(),
+    sheetPlans.map((s) => s.sheetName),
+  )
+
   const results: SheetExportResult[] = []
   for (const sheetPlan of sheetPlans) {
+    const sheetIndex = reader.sheetNames.indexOf(sheetPlan.sheetName)
     const result = await encodeToOpfs(sheetPlan, codec, compressors, (encoder) => {
-      reader.streamSheet(sheetPlan.sheetIndex, (cells) => {
+      reader.streamSheet(sheetIndex >= 0 ? sheetIndex : sheetPlan.sheetIndex, (cells) => {
         encoder.pushRawRow(cells)
         if (encoder.totalRows % PROGRESS_EVERY === 0) {
-          onProgress?.({ sheet: sheetPlan.sheetName, rows: encoder.totalRows })
+          onProgress?.({ sheet: sheetPlan.sheetName, rows: encoder.totalRows, phase: 'writing' })
         }
       })
-      onProgress?.({ sheet: sheetPlan.sheetName, rows: encoder.totalRows })
+      onProgress?.({ sheet: sheetPlan.sheetName, rows: encoder.totalRows, phase: 'writing' })
     })
     results.push(result)
   }

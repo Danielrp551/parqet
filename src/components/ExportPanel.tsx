@@ -33,7 +33,10 @@ export function ExportPanel() {
   const [zstdLevel, setZstdLevel] = useState<number>(3)
   const [mode, setMode] = useState<Mode>('zip')
   const [phase, setPhase] = useState<Phase>('idle')
-  const [progress, setProgress] = useState(0)
+  const [progress, setProgress] = useState<{ rows: number; phase: 'reading' | 'writing' }>({
+    rows: 0,
+    phase: 'writing',
+  })
   const [files, setFiles] = useState<DoneFile[]>([])
 
   // Hojas exportables: incluidas y con al menos una columna incluida.
@@ -52,7 +55,7 @@ export function ExportPanel() {
   async function runConvert() {
     if (!file || !analysis || !ready) return
     setPhase('busy')
-    setProgress(0)
+    setProgress({ rows: 0, phase: 'writing' })
     try {
       const used = new Set<string>()
       const sheets: SheetExportPlan[] = qualifying.map(({ d, i }) => {
@@ -67,7 +70,9 @@ export function ExportPanel() {
       })
       const plan: ExportPlan = { sheets, codec, zstdLevel }
 
-      const onProgress = Comlink.proxy((info: { sheet: string; rows: number }) => setProgress(info.rows))
+      const onProgress = Comlink.proxy((info: { sheet: string; rows: number; phase?: 'reading' | 'writing' }) =>
+        setProgress({ rows: info.rows, phase: info.phase ?? 'writing' }),
+      )
       const results: SheetExportResult[] = await getConversionWorker().convert(file, plan, onProgress)
       const done: DoneFile[] = results.map((r) => ({
         fileName: r.fileName,
@@ -204,9 +209,11 @@ export function ExportPanel() {
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
           )}
           {phase === 'busy'
-            ? progress > 0
-              ? `${t('converting')} ${progress.toLocaleString(locale)} ${t('rows')}`
-              : t('converting')
+            ? progress.phase === 'reading'
+              ? t('readingExcel')
+              : progress.rows > 0
+                ? `${t('converting')} ${progress.rows.toLocaleString(locale)} ${t('rows')}`
+                : t('converting')
             : t('convertBtn')}
         </button>
       </div>

@@ -5,6 +5,8 @@ import { formatBytes } from '../lib/format'
 import { SOFT_WARN_BYTES } from '../domain/thresholds'
 
 const ACCEPT = '.xlsx,.xls,.csv,.tsv'
+/** XLSX avisa antes que CSV: hay que cargarlo entero en memoria para leerlo. */
+const XLSX_WARN_BYTES = 50 * 1024 * 1024
 
 function isXlsx(name: string): boolean {
   const n = name.toLowerCase()
@@ -76,9 +78,9 @@ export function Dropzone() {
         </div>
       )}
 
-      {file && file.size > SOFT_WARN_BYTES && (
+      {file && (isXlsx(file.name) ? file.size > XLSX_WARN_BYTES : file.size > SOFT_WARN_BYTES) && (
         <p className="mt-2 border-l-2 border-ochre px-3 py-2 text-xs text-ochre dark:text-ochre-soft">
-          ⚠ {t('largeFileWarn')} {isXlsx(file.name) ? t('xlsxLargeWarn') : t('recommendChromium')}
+          ⚠ {isXlsx(file.name) ? t('xlsxLargeWarn') : `${t('largeFileWarn')} ${t('recommendChromium')}`}
         </p>
       )}
     </div>

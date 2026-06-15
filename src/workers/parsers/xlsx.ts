@@ -85,18 +85,21 @@ export interface XlsxStreamReader {
 }
 
 /**
- * Abre un workbook XLSX para EXPORTACIÓN por streaming: el workbook se mantiene
- * en memoria (SheetJS no es realmente streameable), pero las filas se castean y
- * vuelcan una a una, sin duplicar todas las celdas en una `RawTable`.
+ * Abre un workbook XLSX para EXPORTACIÓN por streaming. El workbook se mantiene
+ * en memoria (SheetJS no es realmente streameable), pero:
+ *  - si se pasan `sheets`, parsea SOLO esas hojas (clave: un libro de 282 MB con
+ *    varias hojas no debe parsearse entero para exportar una sola), y
+ *  - usa opciones mínimas (sin cellNF/sheetStubs, que solo sirven a la inferencia)
+ *    para reducir memoria y tiempo de parseo.
+ * Las filas se castean y vuelcan una a una, sin duplicar las celdas en una RawTable.
  */
-export async function openXlsx(buf: ArrayBuffer): Promise<XlsxStreamReader> {
+export async function openXlsx(buf: ArrayBuffer, sheets?: string[]): Promise<XlsxStreamReader> {
   const XLSXmod = await import('xlsx')
   const wb = XLSXmod.read(new Uint8Array(buf), {
     type: 'array',
-    cellDates: true,
-    cellNF: true,
-    sheetStubs: true,
     dense: true,
+    cellDates: true,
+    ...(sheets && sheets.length ? { sheets } : {}),
   })
   const decodeRange = XLSXmod.utils.decode_range
 

@@ -98,7 +98,9 @@ const es = {
   capNoWorkers: 'Tu navegador no soporta Web Workers; la aplicación no puede funcionar. Usa un navegador moderno.',
   largeFileWarn: 'Archivo grande: el procesamiento puede tardar.',
   recommendChromium: 'Para archivos muy grandes se recomienda Chrome o Edge (streaming a disco).',
-  xlsxLargeWarn: 'Los Excel grandes se cargan en memoria; si falla, exporta la hoja como CSV.',
+  xlsxLargeWarn:
+    'Excel grande: se carga completo en memoria para leerlo (puede tardar ~1 min y usar mucha RAM). Si tienes el mismo archivo en CSV, úsalo: es mucho más rápido y ligero.',
+  readingExcel: 'Leyendo el Excel… (puede tardar con archivos grandes)',
 } as const
 
 export type StringKey = keyof typeof es
@@ -197,7 +199,9 @@ const en: Record<StringKey, string> = {
   capNoWorkers: 'Your browser does not support Web Workers; the app cannot run. Use a modern browser.',
   largeFileWarn: 'Large file: processing may take a while.',
   recommendChromium: 'For very large files, Chrome or Edge is recommended (streaming to disk).',
-  xlsxLargeWarn: 'Large Excel files are loaded in memory; if it fails, export the sheet as CSV.',
+  xlsxLargeWarn:
+    'Large Excel: it must be loaded fully in memory to read (can take ~1 min and a lot of RAM). If you have the same file as CSV, use it — it is much faster and lighter.',
+  readingExcel: 'Reading the Excel… (may take a while for large files)',
 }
 
 export const dict: Record<Locale, Record<StringKey, string>> = { es, en }
