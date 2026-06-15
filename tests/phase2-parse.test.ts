@@ -61,8 +61,8 @@ describe('Fase 2 — parseo XLSX', () => {
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength)
   }
 
-  it('lee múltiples hojas con tipos fieles (fecha→Date, número, booleano, cero a la izquierda)', () => {
-    const tables = parseXlsxBuffer(buildWorkbook())
+  it('lee múltiples hojas con tipos fieles (fecha→Date, número, booleano, cero a la izquierda)', async () => {
+    const tables = await parseXlsxBuffer(buildWorkbook())
 
     expect(tables.map((t) => t.sheetName)).toEqual(['People', 'Nums'])
 
@@ -81,8 +81,8 @@ describe('Fase 2 — parseo XLSX', () => {
     expect(r0[4].value).toBe('007') // cero a la izquierda preservado como texto
   })
 
-  it('detecta cabecera en hoja de una columna con datos numéricos', () => {
-    const nums = parseXlsxBuffer(buildWorkbook())[1]
+  it('detecta cabecera en hoja de una columna con datos numéricos', async () => {
+    const nums = (await parseXlsxBuffer(buildWorkbook()))[1]
     expect(nums.header).toEqual(['x'])
     expect(nums.headerRowIndex).toBe(0)
     expect(nums.rowCount).toBe(2)

@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx'
+import type * as XLSX from 'xlsx'
 import type { RawCell, RawTable } from '../../domain/raw-table'
 import { EMPTY_CELL } from '../../domain/raw-table'
 import { buildRawTable } from '../../domain/build-raw-table'
@@ -10,9 +10,15 @@ export interface XlsxParseOptions {
 
 type DenseSheet = XLSX.WorkSheet & { '!data'?: XLSX.CellObject[][] }
 
-/** Parsea un workbook XLSX/XLS a una `RawTable` por hoja. */
-export function parseXlsxBuffer(buf: ArrayBuffer, opts: XlsxParseOptions = {}): RawTable[] {
-  const wb = XLSX.read(new Uint8Array(buf), {
+/**
+ * Parsea un workbook XLSX/XLS a una `RawTable` por hoja.
+ *
+ * SheetJS se carga PEREZOSAMENTE (dynamic import): así no pesa en el bundle del
+ * worker para quienes solo abren CSV. Por eso la función es asíncrona.
+ */
+export async function parseXlsxBuffer(buf: ArrayBuffer, opts: XlsxParseOptions = {}): Promise<RawTable[]> {
+  const XLSXmod = await import('xlsx')
+  const wb = XLSXmod.read(new Uint8Array(buf), {
     type: 'array',
     cellDates: true, // fechas como Date, no como serial
     cellNF: true, // conserva el formato numérico en cell.z
@@ -25,8 +31,9 @@ export function parseXlsxBuffer(buf: ArrayBuffer, opts: XlsxParseOptions = {}): 
     wbWarnings.push('El libro usa el sistema de fechas 1904; convertido a UTC.')
   }
 
+  const decodeRange = XLSXmod.utils.decode_range
   return wb.SheetNames.map((name) =>
-    sheetToRawTable(wb.Sheets[name] as DenseSheet, name, opts, [...wbWarnings]),
+    sheetToRawTable(wb.Sheets[name] as DenseSheet, name, opts, [...wbWarnings], decodeRange),
   )
 }
 
@@ -35,12 +42,13 @@ function sheetToRawTable(
   sheetName: string,
   opts: XlsxParseOptions,
   warnings: string[],
+  decodeRange: typeof XLSX.utils.decode_range,
 ): RawTable {
   if (!ws || !ws['!ref']) {
     return buildRawTable([], sheetName, { maxRows: opts.maxRows, warnings })
   }
 
-  const range = XLSX.utils.decode_range(ws['!ref'])
+  const range = decodeRange(ws['!ref'])
   const data = ws['!data'] ?? []
 
   if (ws['!merges']?.length) {

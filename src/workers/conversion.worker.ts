@@ -48,7 +48,7 @@ const api = {
     if (isCsvLike(file)) {
       fullSheets = [await parseCsvFile(file, { maxRows: 0, sheetName: file.name })]
     } else {
-      fullSheets = parseXlsxBuffer(await file.arrayBuffer(), { maxRows: 0 })
+      fullSheets = await parseXlsxBuffer(await file.arrayBuffer(), { maxRows: 0 })
     }
 
     const results: SheetExportResult[] = []

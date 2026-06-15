@@ -30,7 +30,7 @@ export async function parseFileToWorkbook(file: File, maxRows = SAMPLE_ROWS): Pr
     return { fileName: file.name, source: 'csv', sheets: [sheet], warnings: [...sheet.warnings] }
   }
   const buf = await file.arrayBuffer()
-  const sheets = parseXlsxBuffer(buf, { maxRows })
+  const sheets = await parseXlsxBuffer(buf, { maxRows })
   const warnings = [...new Set(sheets.flatMap((s) => s.warnings))]
   return { fileName: file.name, source: 'xlsx', sheets, warnings }
 }
