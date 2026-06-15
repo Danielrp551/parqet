@@ -8,6 +8,9 @@ import { exportSheet, type ExportPlan, type SheetExportResult, type SheetExportP
 import { DEFAULT_CONFIG } from '../domain/config'
 import { StreamingSheetEncoder } from '../domain/stream-export'
 import { createOpfsParquetSink, type SyncAccessHandleLike } from './opfs-parquet-writer'
+import { buildCompressors, codecNeedsWasm } from '../domain/compressors'
+import type { CompressionCodec, CompressorMap } from '../domain/parquet-encode'
+import { getZstdCompressor } from './zstd'
 
 /** Umbral para usar el camino de streaming (CSV grandes). */
 const LARGE_CSV_BYTES = 64 * 1024 * 1024
@@ -38,9 +41,12 @@ const api = {
    * devuelve un Parquet por hoja como bytes transferibles (copia cero).
    */
   async convert(file: File, plan: ExportPlan): Promise<SheetExportResult[]> {
+    // Resolver codec + compresores (ZSTD inicializa WASM lazy; si falla, GZIP).
+    const { codec, compressors } = await resolveCompressors(plan.codec, plan.zstdLevel)
+
     // CSV grande + OPFS disponible → streaming (memoria acotada).
     if (isCsvLike(file) && file.size > LARGE_CSV_BYTES && opfsAvailable() && plan.sheets[0]) {
-      const result = await convertCsvStreaming(file, plan.sheets[0], plan.codec)
+      const result = await convertCsvStreaming(file, plan.sheets[0], codec, compressors)
       return Comlink.transfer([result], [result.bytes])
     }
 
@@ -55,7 +61,7 @@ const api = {
     for (const sheetPlan of plan.sheets) {
       const table = fullSheets[sheetPlan.sheetIndex]
       if (!table) continue
-      const result = exportSheet(table, sheetPlan.columns, DEFAULT_CONFIG, plan.codec)
+      const result = exportSheet(table, sheetPlan.columns, DEFAULT_CONFIG, codec, compressors)
       result.fileName = sheetPlan.fileName
       result.sheetName = sheetPlan.sheetName
       results.push(result)
@@ -127,6 +133,27 @@ interface SyncReadHandle extends SyncAccessHandleLike {
 }
 
 /**
+ * Resuelve el codec efectivo y su mapa de compresores. ZSTD inicializa su WASM
+ * de forma perezosa; si falla (WASM bloqueado/navegador viejo) degrada a GZIP
+ * (alto ratio, JS puro) en vez de producir un archivo corrupto o fallar.
+ */
+async function resolveCompressors(
+  codec: CompressionCodec,
+  zstdLevel?: number,
+): Promise<{ codec: CompressionCodec; compressors: CompressorMap }> {
+  if (codecNeedsWasm(codec)) {
+    try {
+      const zstd = await getZstdCompressor()
+      return { codec, compressors: buildCompressors(codec, { zstd, zstdLevel }) }
+    } catch (err) {
+      console.warn('[convert] ZSTD no disponible, se degrada a GZIP:', err)
+      return { codec: 'GZIP', compressors: buildCompressors('GZIP') }
+    }
+  }
+  return { codec, compressors: buildCompressors(codec) }
+}
+
+/**
  * Convierte un CSV grande por STREAMING a un archivo Parquet en OPFS y devuelve
  * sus bytes. La entrada se lee por chunks (PapaParse) y la salida se vuelca por
  * row group al OPFS: la memoria queda acotada. El Parquet resultante (comprimido)
@@ -135,7 +162,8 @@ interface SyncReadHandle extends SyncAccessHandleLike {
 async function convertCsvStreaming(
   file: File,
   sheetPlan: SheetExportPlan,
-  codec: ExportPlan['codec'],
+  codec: CompressionCodec,
+  compressors: CompressorMap,
 ): Promise<SheetExportResult> {
   const root = await (navigator as unknown as {
     storage: { getDirectory(): Promise<FileSystemDirectoryHandle> }
@@ -149,7 +177,7 @@ async function convertCsvStreaming(
   try {
     handle.truncate(0)
     const sink = createOpfsParquetSink(handle)
-    const encoder = new StreamingSheetEncoder(sheetPlan.columns, sink, DEFAULT_CONFIG, codec)
+    const encoder = new StreamingSheetEncoder(sheetPlan.columns, sink, DEFAULT_CONFIG, codec, compressors)
 
     let rowIndex = 0
     const skip = sheetPlan.skipRows

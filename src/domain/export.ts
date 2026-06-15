@@ -5,7 +5,7 @@ import type { ColumnDraft } from './schema-draft'
 import { DEFAULT_DECIMAL } from './schema-draft'
 import type { InferenceConfig } from './config'
 import { castColumn } from './validate'
-import { encodeParquetBuffer, type CompressionCodec } from './parquet-encode'
+import { encodeParquetBuffer, type CompressionCodec, type CompressorMap } from './parquet-encode'
 
 export interface SheetExportPlan {
   /** Índice de la hoja en el workbook completo. */
@@ -22,6 +22,8 @@ export interface SheetExportPlan {
 export interface ExportPlan {
   sheets: SheetExportPlan[]
   codec: CompressionCodec
+  /** Nivel ZSTD (solo aplica si codec === 'ZSTD'). */
+  zstdLevel?: number
 }
 
 export interface SheetExportResult {
@@ -43,6 +45,7 @@ export function exportSheet(
   columns: ColumnDraft[],
   config: InferenceConfig,
   codec: CompressionCodec,
+  compressors?: CompressorMap,
 ): SheetExportResult {
   const included = columns.filter((c) => c.included)
   if (included.length === 0) {
@@ -64,7 +67,7 @@ export function exportSheet(
     data.push(cast.values)
   }
 
-  const bytes = encodeParquetBuffer({ specs, columns: data, codec })
+  const bytes = encodeParquetBuffer({ specs, columns: data, codec, compressors })
   return {
     sheetName: table.sheetName,
     fileName: '', // lo asigna el llamador desde el plan

@@ -4,11 +4,14 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 /**
- * Content-Security-Policy estricta: la garantía central de "nada sale del
- * dispositivo". `connect-src 'none'` prohíbe fetch/XHR/WebSocket/beacon, tanto en
- * el hilo principal como en los Web Workers (que reciben esta CSP vía headers en
- * producción). El build es JS puro, por eso NO necesita `wasm-unsafe-eval`
- * (solo se añadiría tras el toggle del usuario para la vía opcional parquet-wasm).
+ * Content-Security-Policy estricta del DOCUMENTO. La garantía central de "nada
+ * sale del dispositivo" es `connect-src 'none'` (prohíbe fetch/XHR/WebSocket).
+ *
+ * El documento NO ejecuta WebAssembly, así que su CSP NO lleva `wasm-unsafe-eval`.
+ * El único WASM (ZSTD, opcional) corre en el WEB WORKER; a ese contexto se le
+ * añade `wasm-unsafe-eval` solo vía el header HTTP de `vercel.json` (no aquí).
+ * La intersección meta(documento) ∩ header deja al documento sin wasm-eval y al
+ * worker con él. `connect-src 'none'` permanece inmutable en ambos.
  *
  * Mantener sincronizado con `vercel.json`.
  */
@@ -69,16 +72,22 @@ export default defineConfig({
         icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
-        // Precachea el shell + main + worker. NO el chunk de SheetJS (se cachea
-        // bajo demanda vía runtimeCaching → preserva el lazy-load).
+        // Precachea el shell + main + worker. NO el chunk de SheetJS ni el .wasm
+        // de ZSTD (se cachean bajo demanda vía runtimeCaching → preserva el
+        // lazy-load: quien solo usa CSV/Snappy/GZIP no descarga esos bytes).
         globPatterns: ['**/*.{js,css,html,svg}'],
-        globIgnores: ['**/xlsx-*'],
+        globIgnores: ['**/xlsx-*', '**/*.wasm'],
         navigateFallback: '/index.html',
         runtimeCaching: [
           {
             urlPattern: /\/assets\/xlsx-.*\.js$/,
             handler: 'CacheFirst',
             options: { cacheName: 'xlsx-lazy', expiration: { maxEntries: 3 } },
+          },
+          {
+            urlPattern: /\.wasm$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'wasm-lazy', expiration: { maxEntries: 4 } },
           },
         ],
       },

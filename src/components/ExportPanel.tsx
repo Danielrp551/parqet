@@ -28,7 +28,8 @@ export function ExportPanel() {
   const reset = useApp((s) => s.reset)
   const validations = useAllValidations()
 
-  const [codec, setCodec] = useState<CompressionCodec>('SNAPPY')
+  const [codec, setCodec] = useState<CompressionCodec>('ZSTD')
+  const [zstdLevel, setZstdLevel] = useState<number>(3)
   const [mode, setMode] = useState<Mode>('zip')
   const [phase, setPhase] = useState<Phase>('idle')
   const [files, setFiles] = useState<DoneFile[]>([])
@@ -61,7 +62,7 @@ export function ExportPanel() {
           skipRows: table.headerRowIndex >= 0 ? table.headerRowIndex + 1 : 0,
         }
       })
-      const plan: ExportPlan = { sheets, codec }
+      const plan: ExportPlan = { sheets, codec, zstdLevel }
 
       const results: SheetExportResult[] = await getConversionWorker().convert(file, plan)
       const done: DoneFile[] = results.map((r) => ({
@@ -153,10 +154,27 @@ export function ExportPanel() {
             onChange={(e) => setCodec(e.target.value as CompressionCodec)}
             className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800"
           >
-            <option value="SNAPPY">Snappy</option>
-            <option value="UNCOMPRESSED">Sin comprimir</option>
+            <option value="ZSTD">{t('codecZstd')}</option>
+            <option value="SNAPPY">{t('codecSnappy')}</option>
+            <option value="GZIP">{t('codecGzip')}</option>
+            <option value="UNCOMPRESSED">{t('codecNone')}</option>
           </select>
         </label>
+
+        {codec === 'ZSTD' && (
+          <label className="flex flex-col gap-1 text-xs text-zinc-500">
+            {t('zstdLevel')}
+            <select
+              value={zstdLevel}
+              onChange={(e) => setZstdLevel(Number(e.target.value))}
+              className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+            >
+              <option value={3}>{t('zstdFast')}</option>
+              <option value={9}>{t('zstdBalanced')}</option>
+              <option value={19}>{t('zstdSmallest')}</option>
+            </select>
+          </label>
+        )}
 
         {qualifying.length > 1 && (
           <label className="flex flex-col gap-1 text-xs text-zinc-500">

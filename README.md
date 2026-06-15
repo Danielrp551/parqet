@@ -17,6 +17,8 @@ archivo sale del dispositivo: no hay backend, no hay subida, no hay telemetría.
 - 🐘 **Archivos grandes** — CSV de hasta ~2 GB vía streaming a OPFS (memoria acotada).
 - 📴 **Offline / PWA** — instalable y funciona sin conexión tras la primera carga
   (la prueba empírica de que no necesita la red).
+- 🗜️ **Compresión** — ZSTD (por defecto, nivel ajustable), GZIP, Snappy o sin
+  comprimir; el WASM de ZSTD se carga solo si lo eliges.
 
 ## Stack
 
@@ -80,11 +82,22 @@ Sitio estático. `pnpm build` genera `dist/`. En Vercel se publica como estátic
 `vercel.json` aplica la CSP y cabeceras de seguridad. El procesamiento sigue siendo
 100 % cliente: los archivos nunca se suben.
 
+## Compresión
+
+| Codec | Por defecto | WASM | CSP | Notas |
+|---|---|---|---|---|
+| **ZSTD** | ✅ (nivel 3, ajustable 3/9/19) | sí (lazy) | `wasm-unsafe-eval` solo en el worker | Mejor ratio/velocidad; lectores modernos (pyarrow, DuckDB, Spark, Polars, BigQuery, Athena) |
+| **GZIP** | — | no (fflate) | estricta total | Alto ratio, universal, sin WASM |
+| **Snappy** | — | no | estricta total | Máxima compatibilidad, más rápido |
+| **Sin comprimir** | — | no | estricta total | Depuración |
+
+Si el WASM de ZSTD no está disponible, se **degrada automáticamente a GZIP** (nunca a un archivo corrupto). `connect-src 'none'` (no-egreso) se mantiene en todos los casos; `wasm-unsafe-eval` solo habilita *ejecutar* WASM, no abrir red.
+
 ## Roadmap
 
-- Vía opcional **parquet-wasm** para compresión ZSTD/Brotli y decimal128.
 - Preview virtualizado para hojas muy anchas; accesibilidad por teclado completa.
 - Edición de precision/scale de decimales y formato de fecha/locale por columna.
+- Brotli (opcional) solo si un consumidor lo exige (peor interop que ZSTD).
 
 ## Documentos de diseño
 

@@ -28,7 +28,10 @@ export interface ParquetSink {
   finish(): void | Promise<void>
 }
 
-export type CompressionCodec = 'SNAPPY' | 'UNCOMPRESSED'
+export type CompressionCodec = 'ZSTD' | 'GZIP' | 'SNAPPY' | 'UNCOMPRESSED'
+
+/** Mapa de compresores que consume hyparquet-writer: codec → (bytes)→bytes (síncrono). */
+export type CompressorMap = Record<string, (bytes: Uint8Array) => Uint8Array>
 
 export interface EncodeInput {
   specs: ColumnSpec[]
@@ -40,6 +43,20 @@ export interface EncodeInput {
    */
   rowGroupSize?: number | number[]
   codec?: CompressionCodec
+  /**
+   * Compresores por codec. SNAPPY/UNCOMPRESSED no lo requieren; GZIP/ZSTD sí.
+   * Si falta el compresor del codec elegido, hyparquet-writer escribiría SIN
+   * comprimir pero estampando el codec → archivo corrupto; por eso validamos.
+   */
+  compressors?: CompressorMap
+}
+
+/** Lanza si el codec necesita un compresor que no está en el mapa (anti-corrupción). */
+function assertCompressorAvailable(codec: CompressionCodec, compressors?: CompressorMap): void {
+  if (codec === 'SNAPPY' || codec === 'UNCOMPRESSED') return
+  if (!compressors || typeof compressors[codec] !== 'function') {
+    throw new Error(`Codec "${codec}" sin compresor registrado: el archivo saldría corrupto.`)
+  }
 }
 
 function toColumnData(specs: ColumnSpec[], columns: TypedValue[][]) {
@@ -61,11 +78,13 @@ function toColumnData(specs: ColumnSpec[], columns: TypedValue[][]) {
  * (objetivo 2 GB) usar `encodeParquetToSink` con un sink OPFS.
  */
 export function encodeParquetBuffer(input: EncodeInput): ArrayBuffer {
-  const { specs, columns, rowGroupSize, codec = 'SNAPPY' } = input
+  const { specs, columns, rowGroupSize, codec = 'SNAPPY', compressors } = input
+  assertCompressorAvailable(codec, compressors)
   return parquetWriteBuffer({
     columnData: toColumnData(specs, columns),
     schema: buildSchema(specs),
     codec,
+    ...(compressors ? { compressors } : {}),
     ...(rowGroupSize !== undefined ? { rowGroupSize } : {}),
   })
 }
@@ -77,11 +96,13 @@ export function encodeParquetBuffer(input: EncodeInput): ArrayBuffer {
  * camino para archivos grandes. Devuelve una Promise si el sink hace I/O async.
  */
 export function encodeParquetToSink(sink: ParquetSink, input: EncodeInput): void | Promise<void> {
-  const { specs, columns, rowGroupSize = [1000, 100000], codec = 'SNAPPY' } = input
+  const { specs, columns, rowGroupSize = [1000, 100000], codec = 'SNAPPY', compressors } = input
+  assertCompressorAvailable(codec, compressors)
   const pq = new ParquetWriter({
     writer: sink,
     schema: buildSchema(specs),
     codec,
+    ...(compressors ? { compressors } : {}),
   })
   const pending = pq.write({ columnData: toColumnData(specs, columns), rowGroupSize })
   return pending ? pending.then(() => pq.finish()) : pq.finish()

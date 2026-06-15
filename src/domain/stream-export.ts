@@ -6,7 +6,7 @@ import type { InferenceConfig } from './config'
 import { stringCell } from './raw-table'
 import { castCell } from './cast'
 import { buildSchema } from './parquet-schema'
-import type { CompressionCodec, ParquetSink } from './parquet-encode'
+import type { CompressionCodec, CompressorMap, ParquetSink } from './parquet-encode'
 
 /**
  * Spec efectivo para streaming: como no conocemos toda la columna por adelantado,
@@ -46,6 +46,7 @@ export class StreamingSheetEncoder {
     sink: ParquetSink,
     config: InferenceConfig,
     codec: CompressionCodec,
+    compressors?: CompressorMap,
     rowGroupSize = 50_000,
   ) {
     this.config = config
@@ -54,7 +55,12 @@ export class StreamingSheetEncoder {
     this.specs = this.included.map(streamSpec)
     this.rowGroupSize = rowGroupSize
     this.buffers = this.specs.map(() => [])
-    this.pq = new ParquetWriter({ writer: sink, schema: buildSchema(this.specs), codec })
+    this.pq = new ParquetWriter({
+      writer: sink,
+      schema: buildSchema(this.specs),
+      codec,
+      ...(compressors ? { compressors } : {}),
+    })
   }
 
   /** Empuja una fila de strings crudos (de PapaParse). */
