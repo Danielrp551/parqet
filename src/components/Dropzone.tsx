@@ -62,7 +62,7 @@ export function Dropzone() {
         </div>
       </label>
 
-      <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">🔒 {t('dropPrivacy')}</p>
+      <p className="mt-3 text-xs text-stone-500 dark:text-stone-400">{t('dropPrivacy')}</p>
 
       {file && (
         <div className="mt-4 flex items-center gap-3 border-l-2 border-siena-500 bg-stone-50 px-4 py-3 dark:bg-stone-900">

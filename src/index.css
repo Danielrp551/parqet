@@ -4,51 +4,52 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /**
- * Parqet — sistema de diseño "Parquetería cálida".
+ * Parqet — sistema de diseño "Pizarra serena + teal".
  * Principios (Taste / Impeccable / Emil Kowalski):
- *  - Neutros SIEMPRE tintados (cálidos), nunca gris/negro puro.
- *  - Paleta terrosa de marquetería: siena, pino, acero, ocre.
- *  - Tipografía con carácter: Fraunces (display), Geist Mono (datos), Hanken (cuerpo).
+ *  - Herramienta técnica de datos: calmada, precisa, confiable.
+ *  - Neutros fríos SIEMPRE tintados (pizarra azulada), nunca gris/negro puro.
+ *  - Un acento teal (datos/columnas, confianza) — sin el cliché índigo de IA.
+ *  - Tipografía limpia: Geist (display/UI), Geist Mono (datos), Hanken (cuerpo).
  *  - Motion: solo transform/opacity, ease-out, <300ms, respeta reduced-motion.
  */
 @theme {
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Code', monospace;
-  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-display: 'Geist Variable', system-ui, sans-serif;
 
-  /* Neutros cálidos (escala "stone" tintada; sustituye a zinc) */
-  --color-stone-50: #fbf7f0;
-  --color-stone-100: #f3ede3;
-  --color-stone-200: #e7ddcd;
-  --color-stone-300: #d6c8b2;
-  --color-stone-400: #b0a08c;
-  --color-stone-500: #8c7c6c;
-  --color-stone-600: #6e6157;
-  --color-stone-700: #4f463f;
-  --color-stone-800: #322a25;
-  --color-stone-900: #1f1814;
-  --color-stone-950: #17120f;
+  /* Neutros fríos (pizarra azulada tintada; sustituye a zinc) */
+  --color-stone-50: #fcfdfe;
+  --color-stone-100: #f6f8f9;
+  --color-stone-200: #e7ecf0;
+  --color-stone-300: #cfd7de;
+  --color-stone-400: #9aa6b2;
+  --color-stone-500: #6b7682;
+  --color-stone-600: #5a646e;
+  --color-stone-700: #3e454d;
+  --color-stone-800: #222a33;
+  --color-stone-900: #161b22;
+  --color-stone-950: #0d1117;
 
-  /* Acento siena (acción/foco) */
-  --color-siena-50: #fbeee7;
-  --color-siena-100: #f6ddcf;
-  --color-siena-200: #ecc3ab;
-  --color-siena-300: #e0a07a;
-  --color-siena-400: #d8784f;
-  --color-siena-500: #c2602f;
-  --color-siena-600: #b5532a;
-  --color-siena-700: #9c4421;
-  --color-siena-800: #7d3719;
+  /* Acento teal (acción/foco/marca). 600 es AA con texto blanco. */
+  --color-siena-50: #e6f7f3;
+  --color-siena-100: #c7eee6;
+  --color-siena-200: #97e0d4;
+  --color-siena-300: #57cfbe;
+  --color-siena-400: #2bbba6;
+  --color-siena-500: #0e9a86;
+  --color-siena-600: #0a8073;
+  --color-siena-700: #086a60;
+  --color-siena-800: #0a564e;
 
-  /* Secundarios terrosos (categorías de tipo / estados) */
-  --color-pine: #1f6e5b;
-  --color-pine-soft: #4fae96;
-  --color-steel: #3f6680;
-  --color-steel-soft: #7fa8c0;
-  --color-ochre: #9a7b1f;
-  --color-ochre-soft: #cda94a;
-  --color-brick: #b23a2e;
-  --color-brick-soft: #e08a7f;
+  /* Categorías / estados (paleta fría) */
+  --color-pine: #1e9e6a; /* verde — fecha / OK */
+  --color-pine-soft: #5fd0a0;
+  --color-steel: #3b7ac0; /* azul — numérico */
+  --color-steel-soft: #7fb0dc;
+  --color-ochre: #b0892b; /* ámbar — booleano / aviso */
+  --color-ochre-soft: #d9b05a;
+  --color-brick: #d2453e; /* rojo — error */
+  --color-brick-soft: #ed8b82;
 
   /* Curvas de easing (Emil Kowalski) */
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
@@ -68,7 +69,6 @@ body {
   color: var(--color-stone-800);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: 'ss01';
 }
 
 .dark body {
@@ -76,42 +76,40 @@ body {
   color: var(--color-stone-200);
 }
 
-/* Display serif con carácter (Fraunces) */
+/* Display: grotesca limpia (Geist), apretada, con peso. */
 .font-display {
   font-family: var(--font-display);
-  font-optical-sizing: auto;
-  font-variation-settings: 'SOFT' 0, 'WONK' 1;
+  font-weight: 600;
   letter-spacing: -0.02em;
-  font-weight: 460;
 }
 
-/* Foco accesible y consistente (anillo siena) */
+/* Foco accesible y consistente (anillo teal) */
 *:focus-visible {
   outline: 2px solid var(--color-siena-600);
   outline-offset: 2px;
   border-radius: 3px;
 }
 
-/* Píldoras/botones presionables: feedback táctil (solo dispositivos con hover) */
+/* Elementos presionables: feedback táctil (solo dispositivos con hover) */
+.press {
+  transition: transform 160ms var(--ease-out-quint);
+}
 @media (hover: hover) and (pointer: fine) {
   .press:active {
     transform: scale(0.97);
   }
 }
-.press {
-  transition: transform 160ms var(--ease-out-quint);
-}
 
-/* Textura de parquetería (espigado) muy sutil, como marca de agua editorial */
+/* Textura de parquetería (espigado) muy sutil — guiño al nombre, sin ruido. */
 .herringbone {
   background-image:
-    repeating-linear-gradient(45deg, var(--hb) 0 1px, transparent 1px 9px),
-    repeating-linear-gradient(-45deg, var(--hb) 0 1px, transparent 1px 9px);
-  background-size: 18px 18px;
-  --hb: color-mix(in oklab, var(--color-stone-800) 6%, transparent);
+    repeating-linear-gradient(45deg, var(--hb) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(-45deg, var(--hb) 0 1px, transparent 1px 10px);
+  background-size: 20px 20px;
+  --hb: color-mix(in oklab, var(--color-siena-600) 9%, transparent);
 }
 .dark .herringbone {
-  --hb: color-mix(in oklab, var(--color-stone-50) 5%, transparent);
+  --hb: color-mix(in oklab, var(--color-siena-400) 8%, transparent);
 }
 
 /* Revelado escalonado en carga (stagger). */
@@ -144,7 +142,7 @@ body {
   }
 }
 
-/* Scrollbar discreta y cálida */
+/* Scrollbar discreta */
 * {
   scrollbar-color: var(--color-stone-300) transparent;
 }

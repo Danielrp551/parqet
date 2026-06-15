@@ -77,7 +77,7 @@ function App() {
       </main>
 
       <footer className="border-t border-stone-200 py-5 text-center text-xs text-stone-400 dark:border-stone-800">
-        🔒 {t('footer')}
+        {t('footer')}
       </footer>
     </div>
   )

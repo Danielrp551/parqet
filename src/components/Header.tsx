@@ -15,8 +15,8 @@ export function Header() {
           <span className="font-display text-2xl leading-none text-stone-900 dark:text-stone-50">
             Parqet
           </span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.2em] text-siena-600 sm:inline dark:text-siena-400">
-            csv·xlsx → parquet
+          <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-siena-600 sm:inline dark:text-siena-400">
+            CSV · XLSX → Parquet
           </span>
         </a>
 

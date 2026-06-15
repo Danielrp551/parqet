@@ -203,7 +203,7 @@ export function ExportPanel() {
         </button>
       </div>
 
-      <p className="mt-3 text-xs text-stone-400">🔒 {t('privacyExport')}</p>
+      <p className="mt-3 text-xs text-stone-400">{t('privacyExport')}</p>
 
       {!ready && phase !== 'busy' && (
         <p className="mt-2 text-xs text-ochre dark:text-ochre-soft">
