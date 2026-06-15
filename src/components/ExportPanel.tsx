@@ -84,14 +84,15 @@ export function ExportPanel() {
       setFiles(done)
       setPhase('done')
 
-      // Descarga
+      // Descarga automática SIN picker: tras varios segundos de conversión la
+      // activación del clic ya expiró y showSaveFilePicker fallaría. La descarga
+      // directa (blob → carpeta de Descargas) es fiable. Los botones manuales del
+      // panel de éxito sí usan el picker (clic fresco).
       const baseName = analysis.fileName.replace(/\.[^.]+$/, '') || 'parqet'
       if (effectiveMode === 'zip') {
         const entries: Record<string, Uint8Array> = {}
         for (const f of done) entries[f.fileName] = new Uint8Array(f.bytes)
-        await saveZip(`${baseName}.zip`, zipSync(entries))
-      } else if (done.length === 1) {
-        await saveParquet(done[0].fileName, done[0].bytes)
+        await saveZip(`${baseName}.zip`, zipSync(entries), false)
       } else {
         for (const f of done) await saveParquet(f.fileName, f.bytes, false)
       }

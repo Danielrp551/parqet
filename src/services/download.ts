@@ -65,6 +65,10 @@ export function saveParquet(
   return saveBytes(filename, data, PARQUET_MIME, usePicker)
 }
 
-export function saveZip(filename: string, data: ArrayBuffer | Uint8Array): Promise<SaveResult> {
-  return saveBytes(filename, data, ZIP_MIME)
+export function saveZip(
+  filename: string,
+  data: ArrayBuffer | Uint8Array,
+  usePicker = true,
+): Promise<SaveResult> {
+  return saveBytes(filename, data, ZIP_MIME, usePicker)
 }
