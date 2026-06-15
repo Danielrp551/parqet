@@ -2,7 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "headers": [
     {
-      "comment": "El service worker necesita connect-src 'self' para precachear su propio origen (sin egreso a terceros). Se sirve sin cache para que se actualice.",
       "source": "/sw.js",
       "headers": [
         {
@@ -15,7 +14,6 @@
       ]
     },
     {
-      "comment": "Resto del sitio: CSP estricta sin egreso (excluye sw.js).",
       "source": "/((?!sw\\.js).*)",
       "headers": [
         {
