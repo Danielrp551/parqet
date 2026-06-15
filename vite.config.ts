@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 /**
  * Content-Security-Policy estricta: la garantía central de "nada sale del
@@ -48,7 +49,44 @@ function strictCspMeta(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), strictCspMeta()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      // Registro como script externo (no inline) para cumplir script-src 'self'.
+      injectRegister: 'script-defer',
+      manifest: {
+        name: 'Parquet Studio',
+        short_name: 'Parquet Studio',
+        description: 'Convierte Excel y CSV a Apache Parquet, 100% en tu navegador.',
+        lang: 'es',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#09090b',
+        theme_color: '#4f46e5',
+        icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+      },
+      workbox: {
+        // Precachea el shell + main + worker. NO el chunk de SheetJS (se cachea
+        // bajo demanda vía runtimeCaching → preserva el lazy-load).
+        globPatterns: ['**/*.{js,css,html,svg}'],
+        globIgnores: ['**/xlsx-*'],
+        navigateFallback: '/index.html',
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/xlsx-.*\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'xlsx-lazy', expiration: { maxEntries: 3 } },
+          },
+        ],
+      },
+      // El SW solo se activa en producción (no molesta al HMR en dev).
+      devOptions: { enabled: false },
+    }),
+    strictCspMeta(),
+  ],
   worker: {
     // Workers como módulos ES (necesario para imports + Comlink).
     format: 'es',

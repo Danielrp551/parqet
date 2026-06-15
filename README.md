@@ -15,6 +15,8 @@ archivo sale del dispositivo: no hay backend, no hay subida, no hay telemetría.
 - 📦 **Exportación selectiva** — elige qué hojas y columnas exportar; un `.parquet`
   por hoja o un único `.zip`.
 - 🐘 **Archivos grandes** — CSV de hasta ~2 GB vía streaming a OPFS (memoria acotada).
+- 📴 **Offline / PWA** — instalable y funciona sin conexión tras la primera carga
+  (la prueba empírica de que no necesita la red).
 
 ## Stack
 
@@ -80,7 +82,6 @@ Sitio estático. `pnpm build` genera `dist/`. En Vercel se publica como estátic
 
 ## Roadmap
 
-- PWA / service worker para uso **offline** (prueba empírica de no-egreso).
 - Vía opcional **parquet-wasm** para compresión ZSTD/Brotli y decimal128.
 - Preview virtualizado para hojas muy anchas; accesibilidad por teclado completa.
 - Edición de precision/scale de decimales y formato de fecha/locale por columna.
