@@ -152,13 +152,22 @@ interface SyncReadHandle extends SyncAccessHandleLike {
  * de forma perezosa; si falla (WASM bloqueado/navegador viejo) degrada a GZIP
  * (alto ratio, JS puro) en vez de producir un archivo corrupto o fallar.
  */
+/** Promesa con timeout: si no resuelve a tiempo, rechaza (para no colgarse). */
+function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${label} timeout`)), ms)),
+  ])
+}
+
 async function resolveCompressors(
   codec: CompressionCodec,
   zstdLevel?: number,
 ): Promise<{ codec: CompressionCodec; compressors: CompressorMap }> {
   if (codecNeedsWasm(codec)) {
     try {
-      const zstd = await getZstdCompressor()
+      // Timeout: si el WASM de ZSTD no carga (p. ej. CSP/red), degradar en vez de colgar.
+      const zstd = await withTimeout(getZstdCompressor(), 15_000, 'ZSTD init')
       return { codec, compressors: buildCompressors(codec, { zstd, zstdLevel }) }
     } catch (err) {
       console.warn('[convert] ZSTD no disponible, se degrada a GZIP:', err)

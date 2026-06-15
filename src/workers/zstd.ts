@@ -14,7 +14,13 @@ export function getZstdCompressor(): Promise<ZstdCompress> {
   if (!ready) {
     ready = import('@bokuweb/zstd-wasm').then(async (mod) => {
       await mod.init()
+      // Prueba mínima: confirma que compress funciona (no solo que init resolvió).
+      mod.compress(new Uint8Array([1, 2, 3]), 1)
       return (bytes: Uint8Array, level: number): Uint8Array => mod.compress(bytes, level)
+    })
+    // Si falla (p. ej. WASM bloqueado), permite reintento en la próxima llamada.
+    ready.catch(() => {
+      ready = null
     })
   }
   return ready
