@@ -14,7 +14,7 @@ test('CSV: soltar → revisar tipos → convertir a Parquet (todo en el navegado
   })
 
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Parquet Studio' })).toBeVisible()
+  await expect(page.getByText('Parqet').first()).toBeVisible()
 
   // Cargar el CSV en el input oculto del dropzone.
   await page.locator('input[type=file]').setInputFiles(CSV)

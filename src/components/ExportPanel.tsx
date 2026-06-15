@@ -76,7 +76,7 @@ export function ExportPanel() {
       setPhase('done')
 
       // Descarga
-      const baseName = analysis.fileName.replace(/\.[^.]+$/, '') || 'parquet-studio'
+      const baseName = analysis.fileName.replace(/\.[^.]+$/, '') || 'parqet'
       if (effectiveMode === 'zip') {
         const entries: Record<string, Uint8Array> = {}
         for (const f of done) entries[f.fileName] = new Uint8Array(f.bytes)
@@ -94,21 +94,21 @@ export function ExportPanel() {
 
   if (phase === 'done') {
     return (
-      <section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 dark:border-emerald-900 dark:bg-emerald-950/30">
-        <p className="mb-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">✅ {t('exportDone')}</p>
+      <section className="border-l-2 border-pine bg-pine/8 px-5 py-4 dark:bg-pine/10">
+        <p className="mb-3 font-display text-lg text-pine dark:text-pine-soft">✓ {t('exportDone')}</p>
         <ul className="space-y-1.5">
           {files.map((f) => (
             <li
               key={f.fileName}
-              className="flex items-center justify-between rounded-md bg-white px-3 py-2 text-sm dark:bg-zinc-900"
+              className="flex items-center justify-between gap-3 border-b border-stone-200/70 py-2 text-sm last:border-0 dark:border-stone-800/70"
             >
-              <span className="font-mono text-xs text-zinc-700 dark:text-zinc-300">{f.fileName}</span>
-              <span className="flex items-center gap-3">
-                <span className="font-mono text-xs text-zinc-400">{formatBytes(f.size, locale)}</span>
+              <span className="truncate font-mono text-xs text-stone-700 dark:text-stone-300">{f.fileName}</span>
+              <span className="flex shrink-0 items-center gap-3">
+                <span className="font-mono text-xs text-stone-400">{formatBytes(f.size, locale)}</span>
                 <button
                   type="button"
                   onClick={() => saveParquet(f.fileName, f.bytes)}
-                  className="rounded-md bg-brand-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-700"
+                  className="press rounded-md bg-siena-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-siena-700"
                 >
                   {t('download')}
                 </button>
@@ -123,9 +123,9 @@ export function ExportPanel() {
               onClick={() => {
                 const entries: Record<string, Uint8Array> = {}
                 for (const f of files) entries[f.fileName] = new Uint8Array(f.bytes)
-                void saveZip('parquet-studio.zip', zipSync(entries))
+                void saveZip('parqet.zip', zipSync(entries))
               }}
-              className="rounded-md border border-emerald-300 px-3 py-1.5 text-xs text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-900/40"
+              className="press rounded-md border border-pine/40 px-3 py-1.5 text-xs text-pine hover:bg-pine/10 dark:text-pine-soft"
             >
               {t('downloadAllZip')}
             </button>
@@ -133,7 +133,7 @@ export function ExportPanel() {
           <button
             type="button"
             onClick={reset}
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            className="press rounded-md border border-stone-300 px-3 py-1.5 text-xs text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
           >
             {t('convertAnother')}
           </button>
@@ -143,16 +143,16 @@ export function ExportPanel() {
   }
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-      <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('exportTitle')}</h2>
+    <section>
+      <h2 className="font-display text-xl text-stone-900 dark:text-stone-100">{t('exportTitle')}</h2>
 
       <div className="mt-4 flex flex-wrap items-end gap-4">
-        <label className="flex flex-col gap-1 text-xs text-zinc-500">
+        <label className="flex flex-col gap-1 text-xs text-stone-500">
           {t('compression')}
           <select
             value={codec}
             onChange={(e) => setCodec(e.target.value as CompressionCodec)}
-            className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+            className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-800"
           >
             <option value="ZSTD">{t('codecZstd')}</option>
             <option value="SNAPPY">{t('codecSnappy')}</option>
@@ -162,12 +162,12 @@ export function ExportPanel() {
         </label>
 
         {codec === 'ZSTD' && (
-          <label className="flex flex-col gap-1 text-xs text-zinc-500">
+          <label className="flex flex-col gap-1 text-xs text-stone-500">
             {t('zstdLevel')}
             <select
               value={zstdLevel}
               onChange={(e) => setZstdLevel(Number(e.target.value))}
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+              className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-800"
             >
               <option value={3}>{t('zstdFast')}</option>
               <option value={9}>{t('zstdBalanced')}</option>
@@ -177,12 +177,12 @@ export function ExportPanel() {
         )}
 
         {qualifying.length > 1 && (
-          <label className="flex flex-col gap-1 text-xs text-zinc-500">
+          <label className="flex flex-col gap-1 text-xs text-stone-500">
             {t('outputMode')}
             <select
               value={mode}
               onChange={(e) => setMode(e.target.value as Mode)}
-              className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-800"
+              className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-800"
             >
               <option value="zip">{t('outputZip')}</option>
               <option value="files">{t('outputFiles')}</option>
@@ -194,7 +194,7 @@ export function ExportPanel() {
           type="button"
           onClick={runConvert}
           disabled={!ready || phase === 'busy'}
-          className="ml-auto inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="press ml-auto inline-flex items-center gap-2 rounded-lg bg-siena-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-siena-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {phase === 'busy' && (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -203,15 +203,15 @@ export function ExportPanel() {
         </button>
       </div>
 
-      <p className="mt-3 text-xs text-zinc-400">🔒 {t('privacyExport')}</p>
+      <p className="mt-3 text-xs text-stone-400">🔒 {t('privacyExport')}</p>
 
       {!ready && phase !== 'busy' && (
-        <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+        <p className="mt-2 text-xs text-ochre dark:text-ochre-soft">
           {qualifying.length === 0 ? t('exportNoSheets') : hasBlocking ? t('exportBlocked') : ''}
         </p>
       )}
       {phase === 'error' && (
-        <p className="mt-2 text-xs text-red-600 dark:text-red-400">{t('exportError')}</p>
+        <p className="mt-2 text-xs text-brick dark:text-brick-soft">{t('exportError')}</p>
       )}
     </section>
   )

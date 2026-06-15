@@ -1,6 +1,6 @@
-# Parquet Studio
+# Parqet
 
-Conversor de **Excel/CSV → Apache Parquet, 100 % en tu navegador**. Ningún byte del
+**Parqet** — conversor de **Excel/CSV → Apache Parquet, 100 % en tu navegador**. Ningún byte del
 archivo sale del dispositivo: no hay backend, no hay subida, no hay telemetría.
 
 - 🔒 **Privacidad por diseño** — todo el procesamiento ocurre en el navegador. CSP

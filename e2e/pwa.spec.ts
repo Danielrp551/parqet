@@ -5,7 +5,7 @@ test('PWA: la app funciona OFFLINE tras la primera carga', async ({ page, contex
 
   // Primera carga (online): registra el service worker y precachea el shell.
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Parquet Studio' })).toBeVisible()
+  await expect(page.getByText('Parqet').first()).toBeVisible()
 
   // Esperar a que el SW esté ACTIVO (ready resuelve tras install+activate, es
   // decir, con el precache ya completo).
@@ -15,8 +15,8 @@ test('PWA: la app funciona OFFLINE tras la primera carga', async ({ page, contex
   // el cache precacheado.
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Parquet Studio' })).toBeVisible({ timeout: 20000 })
-  await expect(page.getByText(/Privado · en tu dispositivo/)).toBeVisible()
+  await expect(page.getByText('Parqet').first()).toBeVisible({ timeout: 20000 })
+  await expect(page.getByText(/De la hoja de cálculo/)).toBeVisible()
 
   await context.setOffline(false)
 })

@@ -42,21 +42,27 @@ export const CATEGORY_ORDER: { category: TypeCategory; es: string; en: string }[
   { category: 'text', es: 'Texto', en: 'Text' },
 ]
 
-/** Clases Tailwind (estáticas) de la píldora por categoría. */
+/** Clases Tailwind (estáticas) de la píldora por categoría — paleta terrosa. */
 export const PILL_CLASS: Record<TypeCategory, string> = {
-  numeric: 'bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
-  temporal:
-    'bg-violet-100 text-violet-700 border-violet-300 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800',
-  boolean:
-    'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
-  text: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700',
+  numeric: 'bg-steel/10 text-steel border-steel/30 dark:bg-steel/15 dark:text-steel-soft dark:border-steel-soft/30',
+  temporal: 'bg-pine/10 text-pine border-pine/30 dark:bg-pine/15 dark:text-pine-soft dark:border-pine-soft/30',
+  boolean: 'bg-ochre/10 text-ochre border-ochre/30 dark:bg-ochre/15 dark:text-ochre-soft dark:border-ochre-soft/30',
+  text: 'bg-stone-200/60 text-stone-600 border-stone-300 dark:bg-stone-800/70 dark:text-stone-300 dark:border-stone-700',
 }
 
-/** Clases Tailwind del badge de estado de columna. */
+/** Color del punto de categoría (para el dot de cada tipo en el menú). */
+export const PILL_DOT: Record<TypeCategory, string> = {
+  numeric: 'bg-steel',
+  temporal: 'bg-pine',
+  boolean: 'bg-ochre',
+  text: 'bg-stone-400',
+}
+
+/** Clases Tailwind del badge de estado de columna — paleta terrosa. */
 export const STATE_CLASS: Record<ColumnState, string> = {
-  confident: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
-  ambiguous: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-  mixed: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-  undetected: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300',
-  empty: 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400',
+  confident: 'bg-pine/12 text-pine dark:bg-pine/15 dark:text-pine-soft',
+  ambiguous: 'bg-ochre/12 text-ochre dark:bg-ochre/15 dark:text-ochre-soft',
+  mixed: 'bg-ochre/12 text-ochre dark:bg-ochre/15 dark:text-ochre-soft',
+  undetected: 'bg-brick/12 text-brick dark:bg-brick/15 dark:text-brick-soft',
+  empty: 'bg-stone-200/60 text-stone-500 dark:bg-stone-800 dark:text-stone-400',
 }

@@ -1,18 +1,58 @@
 @import 'tailwindcss';
 
-/* Dark mode por clase en <html class="dark"> (no por prefers-color-scheme). */
+/* Dark mode por clase en <html class="dark">. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tokens de marca: base zinc + acento indigo + monoespaciada para valores/tipos. */
+/**
+ * Parqet — sistema de diseño "Parquetería cálida".
+ * Principios (Taste / Impeccable / Emil Kowalski):
+ *  - Neutros SIEMPRE tintados (cálidos), nunca gris/negro puro.
+ *  - Paleta terrosa de marquetería: siena, pino, acero, ocre.
+ *  - Tipografía con carácter: Fraunces (display), Geist Mono (datos), Hanken (cuerpo).
+ *  - Motion: solo transform/opacity, ease-out, <300ms, respeta reduced-motion.
+ */
 @theme {
-  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+
+  /* Neutros cálidos (escala "stone" tintada; sustituye a zinc) */
+  --color-stone-50: #fbf7f0;
+  --color-stone-100: #f3ede3;
+  --color-stone-200: #e7ddcd;
+  --color-stone-300: #d6c8b2;
+  --color-stone-400: #b0a08c;
+  --color-stone-500: #8c7c6c;
+  --color-stone-600: #6e6157;
+  --color-stone-700: #4f463f;
+  --color-stone-800: #322a25;
+  --color-stone-900: #1f1814;
+  --color-stone-950: #17120f;
+
+  /* Acento siena (acción/foco) */
+  --color-siena-50: #fbeee7;
+  --color-siena-100: #f6ddcf;
+  --color-siena-200: #ecc3ab;
+  --color-siena-300: #e0a07a;
+  --color-siena-400: #d8784f;
+  --color-siena-500: #c2602f;
+  --color-siena-600: #b5532a;
+  --color-siena-700: #9c4421;
+  --color-siena-800: #7d3719;
+
+  /* Secundarios terrosos (categorías de tipo / estados) */
+  --color-pine: #1f6e5b;
+  --color-pine-soft: #4fae96;
+  --color-steel: #3f6680;
+  --color-steel-soft: #7fa8c0;
+  --color-ochre: #9a7b1f;
+  --color-ochre-soft: #cda94a;
+  --color-brick: #b23a2e;
+  --color-brick-soft: #e08a7f;
+
+  /* Curvas de easing (Emil Kowalski) */
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-quint: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 html,
@@ -23,10 +63,91 @@ body,
 
 body {
   margin: 0;
-  @apply bg-zinc-50 text-zinc-800 antialiased dark:bg-zinc-950 dark:text-zinc-200;
+  font-family: var(--font-sans);
+  background-color: var(--color-stone-100);
+  color: var(--color-stone-800);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'ss01';
 }
 
-/* Scrollbar discreta en dark. */
+.dark body {
+  background-color: var(--color-stone-950);
+  color: var(--color-stone-200);
+}
+
+/* Display serif con carácter (Fraunces) */
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-variation-settings: 'SOFT' 0, 'WONK' 1;
+  letter-spacing: -0.02em;
+  font-weight: 460;
+}
+
+/* Foco accesible y consistente (anillo siena) */
+*:focus-visible {
+  outline: 2px solid var(--color-siena-600);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Píldoras/botones presionables: feedback táctil (solo dispositivos con hover) */
+@media (hover: hover) and (pointer: fine) {
+  .press:active {
+    transform: scale(0.97);
+  }
+}
+.press {
+  transition: transform 160ms var(--ease-out-quint);
+}
+
+/* Textura de parquetería (espigado) muy sutil, como marca de agua editorial */
+.herringbone {
+  background-image:
+    repeating-linear-gradient(45deg, var(--hb) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, var(--hb) 0 1px, transparent 1px 9px);
+  background-size: 18px 18px;
+  --hb: color-mix(in oklab, var(--color-stone-800) 6%, transparent);
+}
+.dark .herringbone {
+  --hb: color-mix(in oklab, var(--color-stone-50) 5%, transparent);
+}
+
+/* Revelado escalonado en carga (stagger). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: rise 480ms var(--ease-out-quint) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+  .press {
+    transition: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Scrollbar discreta y cálida */
+* {
+  scrollbar-color: var(--color-stone-300) transparent;
+}
 .dark * {
-  scrollbar-color: var(--color-zinc-700) transparent;
+  scrollbar-color: var(--color-stone-700) transparent;
 }

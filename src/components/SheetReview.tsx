@@ -21,35 +21,36 @@ export function SheetReview() {
   if (!sheet || !validation) return null
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('reviewTitle')}</h2>
+    <section className="rise space-y-6">
+      <h2 className="font-display text-2xl text-stone-900 dark:text-stone-50">{t('reviewTitle')}</h2>
 
+      {/* Pestañas de hoja: subrayado editorial, no píldoras con borde. */}
       {analysis.sheets.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-x-5 gap-y-2 border-b border-stone-200 dark:border-stone-800">
           {analysis.sheets.map((s, i) => {
             const included = drafts[i]?.included ?? true
             const active = i === activeSheet
             return (
-              <div
-                key={s.table.sheetName + i}
-                className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm transition ${
-                  active
-                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-600/10'
-                    : 'border-zinc-200 hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800'
-                } ${included ? '' : 'opacity-50'}`}
-              >
+              <div key={s.table.sheetName + i} className={`flex items-center gap-2 pb-2 ${included ? '' : 'opacity-45'}`}>
                 <input
                   type="checkbox"
                   checked={included}
                   onChange={() => toggleSheetIncluded(i)}
-                  className="h-3.5 w-3.5 accent-brand-600"
+                  className="h-3.5 w-3.5 accent-siena-600"
                   title={t('includeSheetTitle')}
                   aria-label={`${t('colInclude')} ${s.table.sheetName}`}
                 />
-                <button type="button" onClick={() => setActiveSheet(i)} className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveSheet(i)}
+                  className={`relative flex items-center gap-1.5 text-sm transition-colors ${
+                    active ? 'text-stone-900 dark:text-stone-50' : 'text-stone-500 hover:text-stone-800 dark:hover:text-stone-200'
+                  }`}
+                >
                   <StatusDot validation={validations[i]} />
                   <span className={active ? 'font-medium' : ''}>{s.table.sheetName}</span>
-                  <span className="font-mono text-xs text-zinc-400">{s.table.columnCount}</span>
+                  <span className="font-mono text-xs text-stone-400">{s.table.columnCount}</span>
+                  {active && <span className="absolute -bottom-2 left-0 right-0 h-px bg-siena-600" />}
                 </button>
               </div>
             )
@@ -57,40 +58,44 @@ export function SheetReview() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="font-medium text-zinc-900 dark:text-zinc-100">{sheet.table.sheetName}</span>
-          <span className="font-mono text-xs text-zinc-500">
-            {sheet.table.columnCount} {t('columns')} · {sheet.table.rowCount}
-            {sheet.table.truncated ? '+' : ''} {t('rows')}
-          </span>
-          <span className="text-xs text-zinc-400">
-            {sheet.table.headerRowIndex >= 0
-              ? `${t('headerRow')} ${sheet.table.headerRowIndex + 1}`
-              : t('headerSynthetic')}
-          </span>
+      {/* Cabecera de la hoja activa */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="font-display text-xl text-stone-900 dark:text-stone-100">{sheet.table.sheetName}</h3>
+        <span className="font-mono text-xs text-stone-500">
+          {sheet.table.columnCount} {t('columns')} · {sheet.table.rowCount}
+          {sheet.table.truncated ? '+' : ''} {t('rows')}
+        </span>
+        <span className="text-xs text-stone-400">
+          {sheet.table.headerRowIndex >= 0
+            ? `${t('headerRow')} ${sheet.table.headerRowIndex + 1}`
+            : t('headerSynthetic')}
+        </span>
+        <span className="ml-auto">
           <ReadySummary validation={validation} />
-        </div>
-
-        {sheet.table.warnings.length > 0 && (
-          <ul className="mb-3 list-disc rounded-md bg-amber-50 px-6 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-            {sheet.table.warnings.map((w, i) => (
-              <li key={i}>{w}</li>
-            ))}
-          </ul>
-        )}
-
-        <SchemaGrid sheetIndex={activeSheet} validation={validation} />
-
-        <div className="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">{t('dataPreviewTitle')}</p>
-          <DataPreview table={sheet.table} cellMarks={validation.cellMarks} />
-        </div>
+        </span>
       </div>
 
-      <p className="text-xs text-zinc-400">{sheet.table.truncated ? t('truncatedNote') : t('sampleNote')}</p>
+      {sheet.table.warnings.length > 0 && (
+        <ul className="space-y-1 border-l-2 border-ochre py-1 pl-4 text-xs text-ochre dark:text-ochre-soft">
+          {sheet.table.warnings.map((w, i) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ul>
+      )}
 
-      <ExportPanel />
+      <SchemaGrid sheetIndex={activeSheet} validation={validation} />
+
+      {/* Vista previa de datos, separada por una regla y una etiqueta. */}
+      <div>
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">{t('dataPreviewTitle')}</p>
+        <DataPreview table={sheet.table} cellMarks={validation.cellMarks} />
+      </div>
+
+      <p className="text-xs text-stone-400">{sheet.table.truncated ? t('truncatedNote') : t('sampleNote')}</p>
+
+      <div className="border-t border-stone-200 pt-6 dark:border-stone-800">
+        <ExportPanel />
+      </div>
     </section>
   )
 }
@@ -99,20 +104,20 @@ function ReadySummary({ validation }: { validation: SheetValidation }) {
   const { t } = useI18n()
   if (validation.blockingColumns > 0) {
     return (
-      <span className="rounded-md bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-brick/12 px-2.5 py-0.5 text-xs font-medium text-brick dark:bg-brick/15 dark:text-brick-soft">
         ✖ {validation.blockingColumns} {t('sheetBlocking')}
       </span>
     )
   }
   if (validation.totalCoercedToNull > 0) {
     return (
-      <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+      <span className="inline-flex items-center gap-1 rounded-full bg-ochre/12 px-2.5 py-0.5 text-xs font-medium text-ochre dark:bg-ochre/15 dark:text-ochre-soft">
         ⚠ {validation.totalCoercedToNull} {t('sheetCoerced')}
       </span>
     )
   }
   return (
-    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+    <span className="inline-flex items-center gap-1 rounded-full bg-pine/12 px-2.5 py-0.5 text-xs font-medium text-pine dark:bg-pine/15 dark:text-pine-soft">
       ✓ {t('sheetReady')}
     </span>
   )
@@ -120,11 +125,11 @@ function ReadySummary({ validation }: { validation: SheetValidation }) {
 
 function StatusDot({ validation }: { validation?: SheetValidation }) {
   const color = !validation
-    ? 'bg-emerald-500'
+    ? 'bg-pine'
     : validation.blockingColumns > 0
-      ? 'bg-red-500'
+      ? 'bg-brick'
       : validation.warnColumns > 0
-        ? 'bg-amber-500'
-        : 'bg-emerald-500'
-  return <span className={`inline-block h-2 w-2 rounded-full ${color}`} />
+        ? 'bg-ochre'
+        : 'bg-pine'
+  return <span className={`inline-block h-1.5 w-1.5 rounded-full ${color}`} />
 }

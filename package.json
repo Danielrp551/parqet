@@ -1,5 +1,5 @@
 {
-  "name": "parquet-studio",
+  "name": "parqet",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -15,6 +15,9 @@
   },
   "dependencies": {
     "@bokuweb/zstd-wasm": "^0.0.27",
+    "@fontsource-variable/fraunces": "^5.2.9",
+    "@fontsource-variable/geist-mono": "^5.2.8",
+    "@fontsource-variable/hanken-grotesk": "^5.2.8",
     "comlink": "^4.4.2",
     "fflate": "^0.8.3",
     "hyparquet": "^1.26.0",

@@ -37,16 +37,23 @@ function App() {
     <div className="flex min-h-full flex-col">
       <Header />
 
-      <main className="mx-auto w-full max-w-4xl flex-1 space-y-8 px-4 py-10">
-        <div className="text-center">
-          <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-            {t('appName')}
-          </h1>
-          <p className="mt-2 text-zinc-500 dark:text-zinc-400">{t('tagline')}</p>
-        </div>
+      <main className="mx-auto w-full max-w-4xl flex-1 space-y-8 px-5 py-10 sm:py-14">
+        {!file && (
+          <section className="rise max-w-2xl">
+            <p className="font-mono text-xs uppercase tracking-[0.22em] text-siena-600 dark:text-siena-400">
+              {t('heroEyebrow')}
+            </p>
+            <h1 className="font-display mt-3 text-[2.6rem] leading-[1.02] text-stone-900 sm:text-6xl dark:text-stone-50">
+              {t('heroHeadline')}
+            </h1>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-stone-600 dark:text-stone-300">
+              {t('tagline')}
+            </p>
+          </section>
+        )}
 
         {!caps.workers && (
-          <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          <div className="border-l-2 border-brick bg-brick/8 px-4 py-3 text-sm text-brick dark:text-brick-soft">
             {t('capNoWorkers')}
           </div>
         )}
@@ -54,14 +61,14 @@ function App() {
         <Dropzone />
 
         {stage === 'analyzing' && (
-          <div className="flex items-center justify-center gap-3 py-8 text-sm text-zinc-500">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-brand-600" />
+          <div className="flex items-center justify-center gap-3 py-8 text-sm text-stone-500">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-stone-300 border-t-siena-600" />
             {t('analyzing')}
           </div>
         )}
 
         {stage === 'error' && (
-          <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          <div className="border-l-2 border-brick bg-brick/8 px-4 py-3 text-sm text-brick dark:text-brick-soft">
             {t('analyzeError')}
           </div>
         )}
@@ -69,7 +76,7 @@ function App() {
         {stage === 'review' && <SheetReview />}
       </main>
 
-      <footer className="border-t border-zinc-200 py-5 text-center text-xs text-zinc-400 dark:border-zinc-800">
+      <footer className="border-t border-stone-200 py-5 text-center text-xs text-stone-400 dark:border-stone-800">
         🔒 {t('footer')}
       </footer>
     </div>

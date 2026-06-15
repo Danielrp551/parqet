@@ -6,7 +6,7 @@ import { previewColumn, type CastPreview } from '../domain/cast'
 import { DEFAULT_CONFIG } from '../domain/config'
 import { DEFAULT_DECIMAL } from '../domain/schema-draft'
 import { useI18n } from '../i18n/useI18n'
-import { CATEGORY_ORDER, PILL_CLASS, TYPE_META, typeCategory, typeLabel } from '../lib/types-ui'
+import { CATEGORY_ORDER, PILL_CLASS, PILL_DOT, TYPE_META, typeCategory, typeLabel } from '../lib/types-ui'
 
 interface Props {
   value: TargetType
@@ -65,11 +65,11 @@ export function TypeSelect({ value, profile, cells, onChange }: Props) {
       </button>
 
       {open && (
-        <div className="absolute left-0 z-20 mt-1 w-64 rounded-lg border border-zinc-200 bg-white p-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+        <div className="absolute left-0 z-20 mt-1 w-64 rounded-lg border border-stone-200 bg-white p-1 shadow-xl dark:border-stone-700 dark:bg-stone-900">
           <div className="max-h-72 overflow-y-auto">
             {CATEGORY_ORDER.map((cat) => (
               <div key={cat.category}>
-                <div className="px-2 pb-0.5 pt-2 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                <div className="px-2 pb-0.5 pt-2 text-[10px] font-semibold uppercase tracking-wide text-stone-400">
                   {locale === 'es' ? cat.es : cat.en}
                 </div>
                 {TYPE_META.filter((m) => m.category === cat.category).map((m) => {
@@ -86,17 +86,17 @@ export function TypeSelect({ value, profile, cells, onChange }: Props) {
                         setOpen(false)
                       }}
                       className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm transition ${
-                        hover === m.type ? 'bg-zinc-100 dark:bg-zinc-800' : ''
+                        hover === m.type ? 'bg-stone-100 dark:bg-stone-800' : ''
                       }`}
                     >
                       <span className="flex items-center gap-2">
                         <span
-                          className={`inline-block h-2 w-2 rounded-full ${PILL_CLASS[m.category].split(' ')[0]}`}
+                          className={`inline-block h-2 w-2 rounded-full ${PILL_DOT[m.category]}`}
                         />
                         <span className={isCurrent ? 'font-semibold' : ''}>{typeLabel(m.type, locale)}</span>
                       </span>
                       {isDetected && (
-                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[10px] text-pine dark:text-pine-soft">
                           {t('detected')} · {Math.round(profile.confidence * 100)}%
                         </span>
                       )}
@@ -108,7 +108,7 @@ export function TypeSelect({ value, profile, cells, onChange }: Props) {
           </div>
 
           {preview && (
-            <div className="mt-1 border-t border-zinc-200 px-2 py-1.5 font-mono text-[11px] text-zinc-500 dark:border-zinc-700">
+            <div className="mt-1 border-t border-stone-200 px-2 py-1.5 font-mono text-[11px] text-stone-500 dark:border-stone-700">
               {typeLabel(hover, locale)}: {preview.convert} {t('previewConvert')} · {preview.toNull}{' '}
               {t('previewToNull')}
               {preview.error > 0 && (

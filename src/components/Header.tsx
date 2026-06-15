@@ -8,30 +8,31 @@ export function Header() {
   const toggleLocale = useApp((s) => s.toggleLocale)
 
   return (
-    <header className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80">
-      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-brand-600 text-sm font-bold text-white">
-            P
+    <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-stone-100/85 backdrop-blur dark:border-stone-800/80 dark:bg-stone-950/85">
+      <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-3.5">
+        {/* Wordmark tipográfico (Fraunces) — sin tile de ícono. */}
+        <a href="/" className="group flex items-baseline gap-2 no-underline">
+          <span className="font-display text-2xl leading-none text-stone-900 dark:text-stone-50">
+            Parqet
           </span>
-          <span className="font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-            {t('appName')}
+          <span className="hidden font-mono text-[10px] uppercase tracking-[0.2em] text-siena-600 sm:inline dark:text-siena-400">
+            csv·xlsx → parquet
           </span>
-        </div>
+        </a>
 
         <span
           title={t('privacyTooltip')}
-          className="ml-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-pine/30 bg-pine/8 px-2.5 py-1 text-xs font-medium text-pine dark:border-pine-soft/30 dark:bg-pine-soft/10 dark:text-pine-soft"
         >
           <LockIcon className="h-3.5 w-3.5" />
-          {t('privacyBadge')}
+          <span className="hidden sm:inline">{t('privacyBadge')}</span>
         </span>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={toggleLocale}
-            className="rounded-md px-2.5 py-1.5 text-sm text-zinc-600 transition hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            className="press rounded-md px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-stone-600 transition hover:bg-stone-200/70 dark:text-stone-300 dark:hover:bg-stone-800/70"
           >
             {t('toggleLang')}
           </button>
@@ -40,7 +41,7 @@ export function Header() {
             onClick={toggleTheme}
             aria-label={t('toggleTheme')}
             title={t('toggleTheme')}
-            className="grid h-8 w-8 place-items-center rounded-md text-zinc-600 transition hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            className="press grid h-8 w-8 place-items-center rounded-md text-stone-600 transition hover:bg-stone-200/70 dark:text-stone-300 dark:hover:bg-stone-800/70"
           >
             {theme === 'dark' ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
           </button>

@@ -5,8 +5,10 @@ export type Locale = 'es' | 'en'
  * claves (lo garantiza el tipo `Record<StringKey, string>`).
  */
 const es = {
-  appName: 'Parquet Studio',
+  appName: 'Parqet',
   tagline: 'Convierte Excel y CSV a Apache Parquet, 100% en tu navegador.',
+  heroEyebrow: 'Privado · en tu navegador',
+  heroHeadline: 'De la hoja de cálculo al Parquet.',
   privacyBadge: 'Privado · en tu dispositivo',
   privacyTooltip: 'Sin subidas, sin servidor, sin red. Todo el procesamiento ocurre en tu navegador.',
   toggleTheme: 'Cambiar tema',
@@ -102,8 +104,10 @@ const es = {
 export type StringKey = keyof typeof es
 
 const en: Record<StringKey, string> = {
-  appName: 'Parquet Studio',
+  appName: 'Parqet',
   tagline: 'Convert Excel and CSV to Apache Parquet, 100% in your browser.',
+  heroEyebrow: 'Private · in your browser',
+  heroHeadline: 'From spreadsheet to Parquet.',
   privacyBadge: 'Private · on your device',
   privacyTooltip: 'No uploads, no server, no network. All processing happens in your browser.',
   toggleTheme: 'Toggle theme',

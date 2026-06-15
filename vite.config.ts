@@ -60,22 +60,22 @@ export default defineConfig({
       // Registro como script externo (no inline) para cumplir script-src 'self'.
       injectRegister: 'script-defer',
       manifest: {
-        name: 'Parquet Studio',
-        short_name: 'Parquet Studio',
+        name: 'Parqet — Excel/CSV a Parquet',
+        short_name: 'Parqet',
         description: 'Convierte Excel y CSV a Apache Parquet, 100% en tu navegador.',
         lang: 'es',
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#09090b',
-        theme_color: '#4f46e5',
+        background_color: '#17120f',
+        theme_color: '#b5532a',
         icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
         // Precachea el shell + main + worker. NO el chunk de SheetJS ni el .wasm
         // de ZSTD (se cachean bajo demanda vía runtimeCaching → preserva el
         // lazy-load: quien solo usa CSV/Snappy/GZIP no descarga esos bytes).
-        globPatterns: ['**/*.{js,css,html,svg}'],
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         globIgnores: ['**/xlsx-*', '**/*.wasm'],
         navigateFallback: '/index.html',
         runtimeCaching: [
@@ -102,5 +102,8 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
+    // No inlinar fuentes como data: URIs (las bloquearía `font-src 'self'`).
+    // Se emiten como archivos servidos desde el mismo origen.
+    assetsInlineLimit: (file: string) => (file.endsWith('.woff2') ? false : undefined),
   },
 })
