@@ -10,25 +10,15 @@ export function Header() {
   return (
     <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-stone-100/85 backdrop-blur dark:border-stone-800/80 dark:bg-stone-950/85">
       <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-3.5">
-        {/* Wordmark tipográfico (Fraunces) — sin tile de ícono. */}
-        <a href="/" className="group flex items-baseline gap-2 no-underline">
+        {/* Wordmark tipográfico — header minimal, sin badges genéricos. */}
+        <a href="/" className="flex items-baseline no-underline">
           <span className="font-display text-2xl leading-none text-stone-900 dark:text-stone-50">
             Parqet
           </span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-siena-600 sm:inline dark:text-siena-400">
-            CSV · XLSX → Parquet
-          </span>
+          <span className="font-display text-2xl leading-none text-siena-600 dark:text-siena-500">.</span>
         </a>
 
-        <span
-          title={t('privacyTooltip')}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-pine/30 bg-pine/8 px-2.5 py-1 text-xs font-medium text-pine dark:border-pine-soft/30 dark:bg-pine-soft/10 dark:text-pine-soft"
-        >
-          <LockIcon className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">{t('privacyBadge')}</span>
-        </span>
-
-        <div className="flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
           <button
             type="button"
             onClick={toggleLocale}
@@ -48,15 +38,6 @@ export function Header() {
         </div>
       </div>
     </header>
-  )
-}
-
-function LockIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <rect x="3" y="11" width="18" height="11" rx="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
   )
 }
 
