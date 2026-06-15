@@ -1,7 +1,7 @@
 import * as Comlink from 'comlink'
 import { encodeParquetBuffer } from '../domain/parquet-encode'
 import type { ColumnSpec, TypedValue } from '../domain/types'
-import { parseFileToWorkbook, parseCsvFile, parseXlsxBuffer, isCsvLike, streamCsvFile } from './parsers'
+import { parseFileToWorkbook, parseCsvFile, parseXlsxBuffer, isCsvLike, streamCsvFile, openXlsx } from './parsers'
 import { analyzeWorkbook, type AnalyzedWorkbook } from '../domain/analysis'
 import type { RawTable } from '../domain/raw-table'
 import { exportSheet, type ExportPlan, type SheetExportResult, type SheetExportPlan } from '../domain/export'
@@ -12,8 +12,13 @@ import { buildCompressors, codecNeedsWasm } from '../domain/compressors'
 import type { CompressionCodec, CompressorMap } from '../domain/parquet-encode'
 import { getZstdCompressor } from './zstd'
 
-/** Umbral para usar el camino de streaming (CSV grandes). */
-const LARGE_CSV_BYTES = 64 * 1024 * 1024
+/** Progreso de conversión (filas procesadas de la hoja en curso). */
+export type ProgressFn = (info: { sheet: string; rows: number }) => void
+
+/** Umbral para usar el camino de streaming (archivos grandes). Aplica a CSV y XLSX. */
+const LARGE_CSV_BYTES = 32 * 1024 * 1024
+/** Cada cuántas filas se reporta progreso (evita saturar el postMessage). */
+const PROGRESS_EVERY = 20_000
 
 /**
  * API del worker de conversión. Todo el trabajo pesado (parseo, inferencia,
@@ -40,16 +45,25 @@ const api = {
    * muestra), castea las columnas incluidas de cada hoja seleccionada y
    * devuelve un Parquet por hoja como bytes transferibles (copia cero).
    */
-  async convert(file: File, plan: ExportPlan): Promise<SheetExportResult[]> {
+  async convert(file: File, plan: ExportPlan, onProgress?: ProgressFn): Promise<SheetExportResult[]> {
     // Resolver codec + compresores (ZSTD inicializa WASM lazy; si falla, GZIP).
     const { codec, compressors } = await resolveCompressors(plan.codec, plan.zstdLevel)
+    const big = file.size > LARGE_CSV_BYTES && opfsAvailable()
 
-    // CSV grande + OPFS disponible → streaming (memoria acotada).
-    if (isCsvLike(file) && file.size > LARGE_CSV_BYTES && opfsAvailable() && plan.sheets[0]) {
-      const result = await convertCsvStreaming(file, plan.sheets[0], codec, compressors)
+    // Camino de STREAMING (memoria acotada) para archivos grandes.
+    if (big && isCsvLike(file) && plan.sheets[0]) {
+      const result = await convertCsvStreaming(file, plan.sheets[0], codec, compressors, onProgress)
       return Comlink.transfer([result], [result.bytes])
     }
+    if (big && !isCsvLike(file)) {
+      const results = await convertXlsxStreaming(file, plan.sheets, codec, compressors, onProgress)
+      return Comlink.transfer(
+        results,
+        results.map((r) => r.bytes),
+      )
+    }
 
+    // Camino EN MEMORIA (archivos chicos/medianos).
     let fullSheets: RawTable[]
     if (isCsvLike(file)) {
       fullSheets = [await parseCsvFile(file, { maxRows: 0, sheetName: file.name })]
@@ -64,6 +78,7 @@ const api = {
       const result = exportSheet(table, sheetPlan.columns, DEFAULT_CONFIG, codec, compressors)
       result.fileName = sheetPlan.fileName
       result.sheetName = sheetPlan.sheetName
+      onProgress?.({ sheet: result.sheetName, rows: result.rowCount })
       results.push(result)
     }
 
@@ -154,21 +169,21 @@ async function resolveCompressors(
 }
 
 /**
- * Convierte un CSV grande por STREAMING a un archivo Parquet en OPFS y devuelve
- * sus bytes. La entrada se lee por chunks (PapaParse) y la salida se vuelca por
- * row group al OPFS: la memoria queda acotada. El Parquet resultante (comprimido)
- * suele caber en memoria para la descarga.
+ * Codifica a Parquet por STREAMING hacia un archivo OPFS y devuelve sus bytes.
+ * Crea el sink + encoder, ejecuta `produce` (que empuja filas al encoder),
+ * finaliza, lee el resultado y limpia. La salida se vuelca por row group: la
+ * memoria queda acotada. El llamador empuja desde CSV (chunks) o XLSX (filas).
  */
-async function convertCsvStreaming(
-  file: File,
+async function encodeToOpfs(
   sheetPlan: SheetExportPlan,
   codec: CompressionCodec,
   compressors: CompressorMap,
+  produce: (encoder: StreamingSheetEncoder) => void | Promise<void>,
 ): Promise<SheetExportResult> {
-  const root = await (navigator as unknown as {
-    storage: { getDirectory(): Promise<FileSystemDirectoryHandle> }
-  }).storage.getDirectory()
-  const tmpName = `pq-studio-${Date.now()}.parquet`
+  const root = await (
+    navigator as unknown as { storage: { getDirectory(): Promise<FileSystemDirectoryHandle> } }
+  ).storage.getDirectory()
+  const tmpName = `pq-studio-${Date.now()}-${sheetPlan.sheetIndex}.parquet`
   const fileHandle = await root.getFileHandle(tmpName, { create: true })
   const handle = (await (
     fileHandle as FileSystemFileHandle & { createSyncAccessHandle(): Promise<SyncReadHandle> }
@@ -178,13 +193,7 @@ async function convertCsvStreaming(
     handle.truncate(0)
     const sink = createOpfsParquetSink(handle)
     const encoder = new StreamingSheetEncoder(sheetPlan.columns, sink, DEFAULT_CONFIG, codec, compressors)
-
-    let rowIndex = 0
-    const skip = sheetPlan.skipRows
-    await streamCsvFile(file, (fields) => {
-      if (rowIndex++ < skip) return
-      encoder.pushStringRow(fields)
-    })
+    await produce(encoder)
     encoder.finish()
     handle.flush()
 
@@ -210,6 +219,58 @@ async function convertCsvStreaming(
     await root.removeEntry(tmpName).catch(() => {})
     throw err
   }
+}
+
+/** CSV grande → Parquet por streaming (lee por chunks con PapaParse). */
+async function convertCsvStreaming(
+  file: File,
+  sheetPlan: SheetExportPlan,
+  codec: CompressionCodec,
+  compressors: CompressorMap,
+  onProgress?: ProgressFn,
+): Promise<SheetExportResult> {
+  return encodeToOpfs(sheetPlan, codec, compressors, async (encoder) => {
+    let rowIndex = 0
+    const skip = sheetPlan.skipRows
+    await streamCsvFile(file, (fields) => {
+      if (rowIndex++ < skip) return
+      encoder.pushStringRow(fields)
+      if (encoder.totalRows % PROGRESS_EVERY === 0) {
+        onProgress?.({ sheet: sheetPlan.sheetName, rows: encoder.totalRows })
+      }
+    })
+    onProgress?.({ sheet: sheetPlan.sheetName, rows: encoder.totalRows })
+  })
+}
+
+/**
+ * XLSX grande → Parquet por streaming. Lee el workbook UNA vez y vuelca cada
+ * hoja incluida fila por fila (sin construir una RawTable completa), evitando
+ * duplicar millones de celdas en memoria — la causa del cuelgue con archivos
+ * de cientos de MB.
+ */
+async function convertXlsxStreaming(
+  file: File,
+  sheetPlans: SheetExportPlan[],
+  codec: CompressionCodec,
+  compressors: CompressorMap,
+  onProgress?: ProgressFn,
+): Promise<SheetExportResult[]> {
+  const reader = await openXlsx(await file.arrayBuffer())
+  const results: SheetExportResult[] = []
+  for (const sheetPlan of sheetPlans) {
+    const result = await encodeToOpfs(sheetPlan, codec, compressors, (encoder) => {
+      reader.streamSheet(sheetPlan.sheetIndex, (cells) => {
+        encoder.pushRawRow(cells)
+        if (encoder.totalRows % PROGRESS_EVERY === 0) {
+          onProgress?.({ sheet: sheetPlan.sheetName, rows: encoder.totalRows })
+        }
+      })
+      onProgress?.({ sheet: sheetPlan.sheetName, rows: encoder.totalRows })
+    })
+    results.push(result)
+  }
+  return results
 }
 
 Comlink.expose(api)

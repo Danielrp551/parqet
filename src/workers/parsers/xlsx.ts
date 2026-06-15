@@ -2,6 +2,7 @@ import type * as XLSX from 'xlsx'
 import type { RawCell, RawTable } from '../../domain/raw-table'
 import { EMPTY_CELL } from '../../domain/raw-table'
 import { buildRawTable } from '../../domain/build-raw-table'
+import { detectHeader } from '../../domain/detect-header'
 
 export interface XlsxParseOptions {
   /** Máximo de filas de datos por hoja para la muestra. */
@@ -72,6 +73,64 @@ function sheetToRawTable(
   }
 
   return buildRawTable(grid, sheetName, { maxRows: opts.maxRows, warnings, preTruncated })
+}
+
+export interface XlsxStreamReader {
+  sheetNames: string[]
+  /**
+   * Recorre las filas de DATOS (cabecera saltada) de una hoja como RawCell[],
+   * SIN construir una grilla completa en memoria — apto para hojas enormes.
+   */
+  streamSheet(index: number, onRow: (cells: RawCell[]) => void): { columnCount: number; rowCount: number }
+}
+
+/**
+ * Abre un workbook XLSX para EXPORTACIÓN por streaming: el workbook se mantiene
+ * en memoria (SheetJS no es realmente streameable), pero las filas se castean y
+ * vuelcan una a una, sin duplicar todas las celdas en una `RawTable`.
+ */
+export async function openXlsx(buf: ArrayBuffer): Promise<XlsxStreamReader> {
+  const XLSXmod = await import('xlsx')
+  const wb = XLSXmod.read(new Uint8Array(buf), {
+    type: 'array',
+    cellDates: true,
+    cellNF: true,
+    sheetStubs: true,
+    dense: true,
+  })
+  const decodeRange = XLSXmod.utils.decode_range
+
+  return {
+    sheetNames: wb.SheetNames,
+    streamSheet(index, onRow) {
+      const ws = wb.Sheets[wb.SheetNames[index]] as DenseSheet
+      if (!ws || !ws['!ref']) return { columnCount: 0, rowCount: 0 }
+      const range = decodeRange(ws['!ref'])
+      const data = ws['!data'] ?? []
+      const colStart = range.s.c
+      const colEnd = range.e.c
+
+      const readRow = (r: number): RawCell[] => {
+        const src = data[r] ?? []
+        const row: RawCell[] = []
+        for (let c = colStart; c <= colEnd; c++) row.push(toRawCell(src[c]))
+        return row
+      }
+
+      // Detecta la cabecera con las primeras filas (mismo criterio que la muestra).
+      const scan: RawCell[][] = []
+      const scanEnd = Math.min(range.e.r, range.s.r + 15)
+      for (let r = range.s.r; r <= scanEnd; r++) scan.push(readRow(r))
+      const dataStart = range.s.r + detectHeader(scan).dataStartRow
+
+      let count = 0
+      for (let r = dataStart; r <= range.e.r; r++) {
+        onRow(readRow(r))
+        count++
+      }
+      return { columnCount: colEnd - colStart + 1, rowCount: count }
+    },
+  }
 }
 
 function toRawCell(cell: XLSX.CellObject | undefined): RawCell {

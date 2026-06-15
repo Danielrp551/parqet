@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import * as Comlink from 'comlink'
 import { zipSync } from 'fflate'
 import { useApp } from '../state/store'
 import { useI18n } from '../i18n/useI18n'
@@ -32,6 +33,7 @@ export function ExportPanel() {
   const [zstdLevel, setZstdLevel] = useState<number>(3)
   const [mode, setMode] = useState<Mode>('zip')
   const [phase, setPhase] = useState<Phase>('idle')
+  const [progress, setProgress] = useState(0)
   const [files, setFiles] = useState<DoneFile[]>([])
 
   // Hojas exportables: incluidas y con al menos una columna incluida.
@@ -50,6 +52,7 @@ export function ExportPanel() {
   async function runConvert() {
     if (!file || !analysis || !ready) return
     setPhase('busy')
+    setProgress(0)
     try {
       const used = new Set<string>()
       const sheets: SheetExportPlan[] = qualifying.map(({ d, i }) => {
@@ -64,7 +67,8 @@ export function ExportPanel() {
       })
       const plan: ExportPlan = { sheets, codec, zstdLevel }
 
-      const results: SheetExportResult[] = await getConversionWorker().convert(file, plan)
+      const onProgress = Comlink.proxy((info: { sheet: string; rows: number }) => setProgress(info.rows))
+      const results: SheetExportResult[] = await getConversionWorker().convert(file, plan, onProgress)
       const done: DoneFile[] = results.map((r) => ({
         fileName: r.fileName,
         sheetName: r.sheetName,
@@ -199,7 +203,11 @@ export function ExportPanel() {
           {phase === 'busy' && (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
           )}
-          {phase === 'busy' ? t('converting') : t('convertBtn')}
+          {phase === 'busy'
+            ? progress > 0
+              ? `${t('converting')} ${progress.toLocaleString(locale)} ${t('rows')}`
+              : t('converting')
+            : t('convertBtn')}
         </button>
       </div>
 

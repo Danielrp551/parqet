@@ -6,7 +6,7 @@ import { parseXlsxBuffer } from './xlsx'
 export const SAMPLE_ROWS = 1000
 
 export { parseCsvText, parseCsvFile, decodeCsvBuffer, streamCsvFile } from './csv'
-export { parseXlsxBuffer } from './xlsx'
+export { parseXlsxBuffer, openXlsx, type XlsxStreamReader } from './xlsx'
 
 export function isCsvLike(file: File): boolean {
   const name = file.name.toLowerCase()

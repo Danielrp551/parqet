@@ -3,7 +3,7 @@ import type { ColumnSpec, TypedValue } from './types'
 import type { ColumnDraft } from './schema-draft'
 import { DEFAULT_DECIMAL } from './schema-draft'
 import type { InferenceConfig } from './config'
-import { stringCell } from './raw-table'
+import { stringCell, type RawCell } from './raw-table'
 import { castCell } from './cast'
 import { buildSchema } from './parquet-schema'
 import type { CompressionCodec, CompressorMap, ParquetSink } from './parquet-encode'
@@ -63,11 +63,23 @@ export class StreamingSheetEncoder {
     })
   }
 
-  /** Empuja una fila de strings crudos (de PapaParse). */
+  /** Empuja una fila de strings crudos (de PapaParse / CSV). */
   pushStringRow(fields: string[]): void {
     for (let i = 0; i < this.included.length; i++) {
       const field = fields[this.included[i].index] ?? ''
       const out = castCell(stringCell(field), this.specs[i], this.config)
+      this.buffers[i].push(out.status === 'value' ? out.value : null)
+    }
+    this.bufferRows++
+    this.totalRows++
+    if (this.bufferRows >= this.rowGroupSize) this.flushGroup()
+  }
+
+  /** Empuja una fila de celdas crudas ya tipadas (de SheetJS / XLSX). */
+  pushRawRow(cells: RawCell[]): void {
+    for (let i = 0; i < this.included.length; i++) {
+      const cell = cells[this.included[i].index] ?? { kind: 'empty' as const, value: null }
+      const out = castCell(cell, this.specs[i], this.config)
       this.buffers[i].push(out.status === 'value' ? out.value : null)
     }
     this.bufferRows++
