@@ -1,7 +1,16 @@
 import * as Comlink from 'comlink'
 import { encodeParquetBuffer } from '../domain/parquet-encode'
 import type { ColumnSpec, TypedValue } from '../domain/types'
-import { parseFileToWorkbook, parseCsvFile, parseXlsxBuffer, isCsvLike, streamCsvFile, openXlsx } from './parsers'
+import {
+  parseFileToWorkbook,
+  parseCsvFile,
+  parseXlsxBuffer,
+  isCsvLike,
+  streamCsvFile,
+  openXlsx,
+  openXlsxStreaming,
+  shouldStreamXlsx,
+} from './parsers'
 import { analyzeWorkbook, type AnalyzedWorkbook } from '../domain/analysis'
 import type { RawTable } from '../domain/raw-table'
 import { exportSheet, type ExportPlan, type SheetExportResult, type SheetExportPlan } from '../domain/export'
@@ -265,14 +274,19 @@ async function convertXlsxStreaming(
   compressors: CompressorMap,
   onProgress?: ProgressFn,
 ): Promise<SheetExportResult[]> {
-  // Avisar la fase de lectura: XLSX.read es síncrono y bloqueante (decenas de
-  // segundos con archivos grandes), durante el cual no se pueden emitir filas.
+  // Avisar la fase de lectura: el parseo del Excel es bloqueante (no emite filas
+  // mientras tanto). Con SheetJS además es lento; con el lector por streaming el
+  // trabajo se reparte por hoja/fila pero la apertura sigue siendo una fase.
   onProgress?.({ sheet: sheetPlans[0]?.sheetName ?? '', rows: 0, phase: 'reading' })
-  // Parsear SOLO las hojas a exportar (no todo el libro).
-  const reader = await openXlsx(
-    await file.arrayBuffer(),
-    sheetPlans.map((s) => s.sheetName),
-  )
+  const buf = await file.arrayBuffer()
+  // Hojas gigantes (XML > límite de string de V8): lector por streaming. Resto:
+  // SheetJS, parseando SOLO las hojas a exportar (no todo el libro).
+  const reader = shouldStreamXlsx(file, new Uint8Array(buf))
+    ? openXlsxStreaming(new Uint8Array(buf))
+    : await openXlsx(
+        buf,
+        sheetPlans.map((s) => s.sheetName),
+      )
 
   const results: SheetExportResult[] = []
   for (const sheetPlan of sheetPlans) {

@@ -101,7 +101,7 @@ const es = {
   largeFileWarn: 'Archivo grande: el procesamiento puede tardar.',
   recommendChromium: 'Para archivos muy grandes se recomienda Chrome o Edge (streaming a disco).',
   xlsxLargeWarn:
-    'Excel grande: se carga completo en memoria para leerlo (puede tardar ~1 min y usar mucha RAM). Si tienes el mismo archivo en CSV, úsalo: es mucho más rápido y ligero.',
+    'Excel grande: el procesamiento puede tardar un poco. Si tienes el mismo archivo en CSV, suele ser más rápido y ligero.',
   readingExcel: 'Leyendo el Excel… (puede tardar con archivos grandes)',
 } as const
 
@@ -204,7 +204,7 @@ const en: Record<StringKey, string> = {
   largeFileWarn: 'Large file: processing may take a while.',
   recommendChromium: 'For very large files, Chrome or Edge is recommended (streaming to disk).',
   xlsxLargeWarn:
-    'Large Excel: it must be loaded fully in memory to read (can take ~1 min and a lot of RAM). If you have the same file as CSV, use it — it is much faster and lighter.',
+    'Large Excel: processing may take a little while. If you have the same file as CSV, it is usually faster and lighter.',
   readingExcel: 'Reading the Excel… (may take a while for large files)',
 }
 
