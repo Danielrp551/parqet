@@ -61,37 +61,53 @@ export function SheetReview() {
       {/* Cabecera de la hoja activa */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="font-display text-xl text-stone-900 dark:text-stone-100">{sheet.table.sheetName}</h3>
-        <span className="font-mono text-xs text-stone-500">
-          {sheet.table.columnCount} {t('columns')} · {sheet.table.rowCount}
-          {sheet.table.truncated ? '+' : ''} {t('rows')}
-        </span>
-        <span className="text-xs text-stone-400">
-          {sheet.table.headerRowIndex >= 0
-            ? `${t('headerRow')} ${sheet.table.headerRowIndex + 1}`
-            : t('headerSynthetic')}
-        </span>
-        <span className="ml-auto">
-          <ReadySummary validation={validation} />
-        </span>
+        {!sheet.table.unreadable && (
+          <>
+            <span className="font-mono text-xs text-stone-500">
+              {sheet.table.columnCount} {t('columns')} · {sheet.table.rowCount}
+              {sheet.table.truncated ? '+' : ''} {t('rows')}
+            </span>
+            <span className="text-xs text-stone-400">
+              {sheet.table.headerRowIndex >= 0
+                ? `${t('headerRow')} ${sheet.table.headerRowIndex + 1}`
+                : t('headerSynthetic')}
+            </span>
+            <span className="ml-auto">
+              <ReadySummary validation={validation} />
+            </span>
+          </>
+        )}
       </div>
 
-      {sheet.table.warnings.length > 0 && (
-        <ul className="space-y-1 border-l-2 border-ochre py-1 pl-4 text-xs text-ochre dark:text-ochre-soft">
-          {sheet.table.warnings.map((w, i) => (
-            <li key={i}>{w}</li>
-          ))}
-        </ul>
+      {sheet.table.unreadable ? (
+        <div className="border-l-2 border-brick bg-brick/8 px-4 py-3 text-sm text-brick dark:text-brick-soft">
+          {t('sheetUnreadable')}
+        </div>
+      ) : (
+        <>
+          {sheet.table.warnings.length > 0 && (
+            <ul className="space-y-1 border-l-2 border-ochre py-1 pl-4 text-xs text-ochre dark:text-ochre-soft">
+              {sheet.table.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          )}
+
+          <SchemaGrid sheetIndex={activeSheet} validation={validation} />
+
+          {/* Vista previa de datos, separada por una regla y una etiqueta. */}
+          <div>
+            <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">
+              {t('dataPreviewTitle')}
+            </p>
+            <DataPreview table={sheet.table} cellMarks={validation.cellMarks} />
+          </div>
+
+          <p className="text-xs text-stone-400">
+            {sheet.table.truncated ? t('truncatedNote') : t('sampleNote')}
+          </p>
+        </>
       )}
-
-      <SchemaGrid sheetIndex={activeSheet} validation={validation} />
-
-      {/* Vista previa de datos, separada por una regla y una etiqueta. */}
-      <div>
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-stone-400">{t('dataPreviewTitle')}</p>
-        <DataPreview table={sheet.table} cellMarks={validation.cellMarks} />
-      </div>
-
-      <p className="text-xs text-stone-400">{sheet.table.truncated ? t('truncatedNote') : t('sampleNote')}</p>
 
       <div className="border-t border-stone-200 pt-6 dark:border-stone-800">
         <ExportPanel />

@@ -34,18 +34,23 @@ export async function parseXlsxBuffer(buf: ArrayBuffer, opts: XlsxParseOptions =
 
   const decodeRange = XLSXmod.utils.decode_range
   return wb.SheetNames.map((name) =>
-    sheetToRawTable(wb.Sheets[name] as DenseSheet, name, opts, [...wbWarnings], decodeRange),
+    sheetToRawTable(wb.Sheets[name] as DenseSheet | undefined, name, opts, [...wbWarnings], decodeRange),
   )
 }
 
 function sheetToRawTable(
-  ws: DenseSheet,
+  ws: DenseSheet | undefined,
   sheetName: string,
   opts: XlsxParseOptions,
   warnings: string[],
   decodeRange: typeof XLSX.utils.decode_range,
 ): RawTable {
-  if (!ws || !ws['!ref']) {
+  // ws undefined: SheetJS NO pudo parsear la hoja (su XML interno supera el
+  // límite de string de V8 ~512 MB). No es una hoja vacía: es ILEGIBLE.
+  if (!ws) {
+    return { ...buildRawTable([], sheetName, { maxRows: opts.maxRows, warnings }), unreadable: true }
+  }
+  if (!ws['!ref']) {
     return buildRawTable([], sheetName, { maxRows: opts.maxRows, warnings })
   }
 
@@ -106,8 +111,14 @@ export async function openXlsx(buf: ArrayBuffer, sheets?: string[]): Promise<Xls
   return {
     sheetNames: wb.SheetNames,
     streamSheet(index, onRow) {
-      const ws = wb.Sheets[wb.SheetNames[index]] as DenseSheet
-      if (!ws || !ws['!ref']) return { columnCount: 0, rowCount: 0 }
+      const name = wb.SheetNames[index]
+      const ws = wb.Sheets[name] as DenseSheet | undefined
+      if (!ws) {
+        throw new Error(
+          `No se pudo leer la hoja "${name}": es demasiado grande para el lector de Excel del navegador (su XML interno supera ~512 MB). Usa la versión CSV o .xlsb.`,
+        )
+      }
+      if (!ws['!ref']) return { columnCount: 0, rowCount: 0 }
       const range = decodeRange(ws['!ref'])
       const data = ws['!data'] ?? []
       const colStart = range.s.c

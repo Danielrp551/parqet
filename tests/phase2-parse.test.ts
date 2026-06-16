@@ -90,3 +90,39 @@ describe('Fase 2 — parseo XLSX', () => {
     expect(nums.rows[0][0].value).toBe(1)
   })
 })
+
+describe('Fase 2 — parseo XLSB (Excel binario)', () => {
+  function buildXlsb(): ArrayBuffer {
+    const wb = XLSX.utils.book_new()
+    const ws = XLSX.utils.aoa_to_sheet(
+      [
+        ['Name', 'Age', 'Active', 'Joined', 'Code'],
+        ['Alice', 30, true, new Date(Date.UTC(2026, 0, 15, 12)), '007'],
+        ['Bob', 25, false, new Date(Date.UTC(2026, 1, 20, 12)), '012'],
+      ],
+      { cellDates: true },
+    )
+    XLSX.utils.book_append_sheet(wb, ws, 'People')
+    const out = XLSX.write(wb, { type: 'array', bookType: 'xlsb', cellDates: true })
+    const u8 = out instanceof Uint8Array ? out : new Uint8Array(out as ArrayLike<number>)
+    return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength)
+  }
+
+  it('lee un .xlsb con los mismos tipos fieles que un .xlsx (autodetección por bytes)', async () => {
+    const tables = await parseXlsxBuffer(buildXlsb())
+    expect(tables.map((t) => t.sheetName)).toEqual(['People'])
+
+    const people = tables[0]
+    expect(people.header).toEqual(['Name', 'Age', 'Active', 'Joined', 'Code'])
+    expect(people.rowCount).toBe(2)
+
+    const r0 = people.rows[0]
+    expect(r0.map((c) => c.kind)).toEqual(['string', 'number', 'boolean', 'date', 'string'])
+    expect(r0[0].value).toBe('Alice')
+    expect(r0[1].value).toBe(30)
+    expect(r0[2].value).toBe(true)
+    expect(r0[3].value).toBeInstanceOf(Date)
+    expect((r0[3].value as Date).getUTCFullYear()).toBe(2026)
+    expect(r0[4].value).toBe('007') // cero a la izquierda preservado como texto
+  })
+})

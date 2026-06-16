@@ -45,6 +45,11 @@ export interface RawTable {
   truncated: boolean
   /** Avisos de extracción (epoch 1904, merges, encoding/delimitador, etc.). */
   warnings: string[]
+  /**
+   * `true` si la hoja NO se pudo leer (p. ej. su XML interno supera el límite de
+   * string de V8 ~512 MB). No es una hoja vacía: es ilegible y hay que avisarlo.
+   */
+  unreadable?: boolean
 }
 
 export interface ParsedWorkbook {

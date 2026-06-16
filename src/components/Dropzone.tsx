@@ -4,13 +4,13 @@ import { useI18n } from '../i18n/useI18n'
 import { formatBytes } from '../lib/format'
 import { SOFT_WARN_BYTES } from '../domain/thresholds'
 
-const ACCEPT = '.xlsx,.xls,.csv,.tsv'
+const ACCEPT = '.xlsx,.xlsb,.xls,.csv,.tsv'
 /** XLSX avisa antes que CSV: hay que cargarlo entero en memoria para leerlo. */
 const XLSX_WARN_BYTES = 50 * 1024 * 1024
 
 function isXlsx(name: string): boolean {
   const n = name.toLowerCase()
-  return n.endsWith('.xlsx') || n.endsWith('.xls')
+  return n.endsWith('.xlsx') || n.endsWith('.xlsb') || n.endsWith('.xls')
 }
 
 export function Dropzone() {
