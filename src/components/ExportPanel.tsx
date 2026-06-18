@@ -7,7 +7,7 @@ import { useAllValidations } from '../hooks/useValidation'
 import { getConversionWorker } from '../services/workerClient'
 import { saveParquet, saveZip } from '../services/download'
 import { formatBytes } from '../lib/format'
-import { buildSheetPlans, type ExportPlan, type SheetExportResult } from '../domain/export'
+import { buildSheetPlans, baseFileName, type ExportPlan, type SheetExportResult } from '../domain/export'
 import type { CompressionCodec } from '../domain/parquet-encode'
 
 type Phase = 'idle' | 'busy' | 'done' | 'error'
@@ -58,7 +58,9 @@ export function ExportPanel() {
     setPhase('busy')
     setProgress({ rows: 0, phase: 'writing' })
     try {
-      const sheets = buildSheetPlans(analysis, drafts, schemaTemplate, new Set<string>())
+      // La salida se nombra por el ARCHIVO subido: 1 hoja → "<archivo>.parquet";
+      // varias → "<archivo>__<hoja>.parquet" (dentro del ZIP "<archivo>.zip").
+      const sheets = buildSheetPlans(analysis, drafts, schemaTemplate, new Set<string>(), analysis.fileName)
       const plan: ExportPlan = { sheets, codec, zstdLevel }
 
       const onProgress = Comlink.proxy((info: { sheet: string; rows: number; phase?: 'reading' | 'writing' }) =>
@@ -79,7 +81,7 @@ export function ExportPanel() {
       // activación del clic ya expiró y showSaveFilePicker fallaría. La descarga
       // directa (blob → carpeta de Descargas) es fiable. Los botones manuales del
       // panel de éxito sí usan el picker (clic fresco).
-      const baseName = analysis.fileName.replace(/\.[^.]+$/, '') || 'parqet'
+      const baseName = baseFileName(analysis.fileName)
       if (effectiveMode === 'zip') {
         const entries: Record<string, Uint8Array> = {}
         for (const f of done) entries[f.fileName] = new Uint8Array(f.bytes)
@@ -124,7 +126,7 @@ export function ExportPanel() {
               onClick={() => {
                 const entries: Record<string, Uint8Array> = {}
                 for (const f of files) entries[f.fileName] = new Uint8Array(f.bytes)
-                void saveZip('parqet.zip', zipSync(entries))
+                void saveZip(`${baseFileName(analysis.fileName)}.zip`, zipSync(entries))
               }}
               className="press rounded-md border border-pine/40 px-3 py-1.5 text-xs text-pine hover:bg-pine/10 dark:text-pine-soft"
             >

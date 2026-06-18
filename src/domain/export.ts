@@ -169,3 +169,8 @@ function uniqueParquet(base: string, used: Set<string>): string {
 export function sheetFileName(sheetName: string, used: Set<string>): string {
   return uniqueParquet(slugName(stripExt(sheetName)), used)
 }
+
+/** Nombre base (sin extensión, saneado) de un archivo subido — para nombrar la salida. */
+export function baseFileName(name: string): string {
+  return slugName(stripExt(name))
+}

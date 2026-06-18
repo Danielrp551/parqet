@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/useI18n'
 import { getConversionWorker } from '../services/workerClient'
 import { saveZip } from '../services/download'
 import { formatBytes } from '../lib/format'
-import { buildSheetPlans, type ExportPlan, type SheetExportResult } from '../domain/export'
+import { buildSheetPlans, baseFileName, type ExportPlan, type SheetExportResult } from '../domain/export'
 import { applyTemplate, draftsFromAnalysis, matchTemplate, type SchemaTemplate } from '../domain/schema-draft'
 import type { AnalyzedWorkbook } from '../domain/analysis'
 import type { CompressionCodec } from '../domain/parquet-encode'
@@ -122,7 +122,8 @@ export function BatchPanel() {
     }
     setPhase('zipping')
     const zipped = await zipAsync(entries)
-    await saveZip('parqet-lote.zip', zipped, false)
+    // ZIP nombrado por el PRIMER archivo del listado.
+    await saveZip(`${baseFileName(batchFiles[0].name)}.zip`, zipped, false)
     setPhase('done')
   }
 
