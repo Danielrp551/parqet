@@ -123,8 +123,12 @@ export function buildSheetPlans(
   const multi = qualifying.length > 1
   return qualifying.map(({ d, i }) => {
     const table = analysis.sheets[i].table
-    const fileName = baseName
-      ? sheetFileName(multi ? `${baseName}__${table.sheetName}` : baseName, used)
+    // En lote, `baseName` (archivo de origen) ya trae extensión: se le quita UNA
+    // vez aquí y se compone con la hoja YA saneada, para no perder el nombre de
+    // hoja (sheetFileName volvería a cortar desde el último punto).
+    const srcBase = baseName ? slugName(stripExt(baseName)) : null
+    const fileName = srcBase
+      ? uniqueParquet(multi ? `${srcBase}__${slugName(table.sheetName)}` : srcBase, used)
       : sheetFileName(table.sheetName, used)
     return {
       sheetIndex: i,
@@ -137,14 +141,20 @@ export function buildSheetPlans(
   })
 }
 
-/** Sanitiza un nombre de hoja a un nombre de archivo .parquet seguro. */
-export function sheetFileName(sheetName: string, used: Set<string>): string {
-  let base = sheetName
-    .replace(/\.[^.]+$/, '') // quita extensión si la hubiera (CSV usa el nombre del archivo)
+/** Quita la extensión final (".xlsx", ".csv"…) de un nombre. */
+const stripExt = (s: string): string => s.replace(/\.[^.]+$/, '')
+
+/** Sanitiza a un slug seguro para nombre de archivo (sin extensión). */
+function slugName(s: string): string {
+  const out = s
     .replace(/[^\p{L}\p{N}_-]+/gu, '_')
     .replace(/^_+|_+$/g, '')
     .toLowerCase()
-  if (!base) base = 'hoja'
+  return out || 'hoja'
+}
+
+/** `<base>.parquet` único dentro de `used` (añade `_2`, `_3`… si colisiona). */
+function uniqueParquet(base: string, used: Set<string>): string {
   let name = `${base}.parquet`
   let i = 2
   while (used.has(name)) {
@@ -153,4 +163,9 @@ export function sheetFileName(sheetName: string, used: Set<string>): string {
   }
   used.add(name)
   return name
+}
+
+/** Sanitiza un nombre de hoja (o de archivo en CSV) a un .parquet seguro y único. */
+export function sheetFileName(sheetName: string, used: Set<string>): string {
+  return uniqueParquet(slugName(stripExt(sheetName)), used)
 }

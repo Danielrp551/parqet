@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as Comlink from 'comlink'
 import { zip } from 'fflate'
 import { useApp } from '../state/store'
@@ -7,7 +7,8 @@ import { getConversionWorker } from '../services/workerClient'
 import { saveZip } from '../services/download'
 import { formatBytes } from '../lib/format'
 import { buildSheetPlans, type ExportPlan, type SheetExportResult } from '../domain/export'
-import { applyTemplate, draftsFromAnalysis } from '../domain/schema-draft'
+import { applyTemplate, draftsFromAnalysis, matchTemplate, type SchemaTemplate } from '../domain/schema-draft'
+import type { AnalyzedWorkbook } from '../domain/analysis'
 import type { CompressionCodec } from '../domain/parquet-encode'
 
 type Phase = 'idle' | 'busy' | 'zipping' | 'done'
@@ -17,12 +18,28 @@ interface FileResult {
   status: 'ok' | 'failed'
   outputs: { fileName: string; size: number; rowCount: number }[]
   error?: string
+  /** Aviso no bloqueante (p. ej. las columnas no calzan del todo con la plantilla). */
+  warn?: string
 }
 
 /** Empaqueta entradas en un ZIP (async, sin congelar el hilo; nivel 0 = ya están comprimidas). */
 function zipAsync(entries: Record<string, Uint8Array>): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     zip(entries, { level: 0 }, (err, data) => (err ? reject(err) : resolve(data)))
+  })
+}
+
+/** Libera el proxy de Comlink (evita fugas de MessageChannel por cada archivo). */
+function releaseProxy(p: unknown): void {
+  const fn = (p as { [Comlink.releaseProxy]?: () => void })[Comlink.releaseProxy]
+  if (fn) fn.call(p)
+}
+
+/** ¿Las columnas del archivo difieren de la plantilla (faltan/sobran/orden)? */
+function differsFromTemplate(analysis: AnalyzedWorkbook, tpl: SchemaTemplate): boolean {
+  return analysis.sheets.some((s) => {
+    const m = matchTemplate(s.profiles, tpl)
+    return m.missing.length > 0 || m.extra.length > 0 || !m.sameOrder
   })
 }
 
@@ -37,6 +54,14 @@ export function BatchPanel() {
   const [phase, setPhase] = useState<Phase>('idle')
   const [progress, setProgress] = useState<{ index: number; name: string; rows: number }>({ index: 0, name: '', rows: 0 })
   const [results, setResults] = useState<FileResult[]>([])
+
+  // Si llega un lote NUEVO (el usuario suelta más archivos sin pulsar "convertir
+  // otro"), reinicia el estado local para no mostrar resultados del lote anterior.
+  useEffect(() => {
+    setPhase('idle')
+    setResults([])
+    setProgress({ index: 0, name: '', rows: 0 })
+  }, [batchFiles])
 
   if (!batchFiles) return null
   const total = batchFiles.length
@@ -62,15 +87,25 @@ export function BatchPanel() {
           setResults([...fileResults])
           continue
         }
+        // Aviso si las columnas del archivo no calzan del todo con la plantilla
+        // (su Parquet diferirá del resto): no se bloquea, pero se informa.
+        const warn = schemaTemplate && differsFromTemplate(analysis, schemaTemplate) ? t('batchSchemaMismatch') : undefined
+
         const plan: ExportPlan = { sheets, codec, zstdLevel }
         const onProgress = Comlink.proxy((info: { rows: number }) =>
           setProgress({ index: i + 1, name: file.name, rows: info.rows }),
         )
-        const out: SheetExportResult[] = await getConversionWorker().convert(file, plan, onProgress)
+        let out: SheetExportResult[]
+        try {
+          out = await getConversionWorker().convert(file, plan, onProgress)
+        } finally {
+          releaseProxy(onProgress)
+        }
         for (const r of out) entries[r.fileName] = new Uint8Array(r.bytes)
         fileResults.push({
           name: file.name,
           status: 'ok',
+          warn,
           outputs: out.map((r) => ({ fileName: r.fileName, size: r.bytes.byteLength, rowCount: r.rowCount })),
         })
       } catch (err) {
@@ -133,9 +168,14 @@ export function BatchPanel() {
                 <span className="truncate font-mono text-xs text-stone-700 dark:text-stone-300">{r.name}</span>
               </span>
               <span className="shrink-0 font-mono text-xs text-stone-400">
-                {r.status === 'ok'
-                  ? `${r.outputs.reduce((n, o) => n + o.rowCount, 0).toLocaleString(locale)} ${t('rows')}`
-                  : (r.error ?? t('batchFailed'))}
+                {r.status === 'ok' ? (
+                  <>
+                    {r.warn && <span className="text-ochre dark:text-ochre-soft">⚠ {r.warn} · </span>}
+                    {`${r.outputs.reduce((n, o) => n + o.rowCount, 0).toLocaleString(locale)} ${t('rows')}`}
+                  </>
+                ) : (
+                  <span className="text-brick dark:text-brick-soft">{r.error ?? t('batchFailed')}</span>
+                )}
               </span>
             </li>
           ))}
@@ -194,8 +234,12 @@ export function BatchPanel() {
 
       {phase === 'done' && (
         <div className="space-y-3">
-          <p className="font-display text-lg text-pine dark:text-pine-soft">
-            ✓ {okCount} {t('batchDone')}
+          <p
+            className={`font-display text-lg ${
+              okCount > 0 ? 'text-pine dark:text-pine-soft' : 'text-brick dark:text-brick-soft'
+            }`}
+          >
+            {okCount > 0 ? '✓' : '✕'} {okCount} {t('batchDone')}
             {failCount > 0 ? ` · ${failCount} ${t('batchFailed')}` : ''}
           </p>
           <button

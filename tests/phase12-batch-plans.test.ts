@@ -39,17 +39,31 @@ describe('Fase 12 — buildSheetPlans (compartido single/lote)', () => {
     expect(plans[0].forceSpecs).toHaveLength(1) // con plantilla → forceSpecs
   })
 
-  it('con baseName y varias hojas añade el nombre de hoja y deduplica', () => {
+  it('con baseName (con extensión) y varias hojas conserva el nombre de hoja y deduplica', () => {
     const drafts: SheetDraft[] = [
       { included: true, columns: [draft('a', 0)] },
       { included: true, columns: [draft('a', 0)] },
     ]
     const used = new Set<string>()
-    const p1 = buildSheetPlans(wb(['Uno', 'Dos']), drafts, null, used, 'f')
-    expect(p1.map((p) => p.fileName)).toEqual(['f__uno.parquet', 'f__dos.parquet'])
+    // baseName real trae extensión: NO debe colapsar a "report" (perdiendo la hoja).
+    const p1 = buildSheetPlans(wb(['Uno', 'Dos']), drafts, null, used, 'report.xlsx')
+    expect(p1.map((p) => p.fileName)).toEqual(['report__uno.parquet', 'report__dos.parquet'])
     // un segundo archivo con el mismo base no colisiona
-    const p2 = buildSheetPlans(wb(['Uno', 'Dos']), drafts, null, used, 'f')
-    expect(p2.map((p) => p.fileName)).toEqual(['f__uno_2.parquet', 'f__dos_2.parquet'])
+    const p2 = buildSheetPlans(wb(['Uno', 'Dos']), drafts, null, used, 'report.xlsx')
+    expect(p2.map((p) => p.fileName)).toEqual(['report__uno_2.parquet', 'report__dos_2.parquet'])
+  })
+
+  it('nombre con varios puntos: solo quita la última extensión', () => {
+    const drafts: SheetDraft[] = [{ included: true, columns: [draft('a', 0)] }]
+    expect(buildSheetPlans(wb(['H']), drafts, null, new Set(), '2020.TS.xlsx')[0].fileName).toBe('2020_ts.parquet')
+    const multi: SheetDraft[] = [
+      { included: true, columns: [draft('a', 0)] },
+      { included: true, columns: [draft('a', 0)] },
+    ]
+    expect(buildSheetPlans(wb(['Uno', 'Dos']), multi, null, new Set(), '2020.TS.xlsx').map((p) => p.fileName)).toEqual([
+      '2020_ts__uno.parquet',
+      '2020_ts__dos.parquet',
+    ])
   })
 
   it('omite hojas no incluidas o sin columnas incluidas', () => {
