@@ -5,6 +5,7 @@ import type { ColumnDraft } from './schema-draft'
 import { DEFAULT_DECIMAL } from './schema-draft'
 import type { InferenceConfig } from './config'
 import { castColumn } from './validate'
+import { castCell } from './cast'
 import { encodeParquetBuffer, type CompressionCodec, type CompressorMap } from './parquet-encode'
 
 export interface SheetExportPlan {
@@ -17,6 +18,12 @@ export interface SheetExportPlan {
   columns: ColumnDraft[]
   /** Filas de cabecera a saltar en el camino de streaming (CSV). */
   skipRows: number
+  /**
+   * Esquema forzado (Fase 2): cuando hay una plantilla fijada, el esquema Parquet
+   * sale de aquí (no del casteo por archivo) → idéntico entre todos los archivos.
+   * Alinea 1:1 con las columnas INCLUIDAS, en orden. Si falta, se deriva como antes.
+   */
+  forceSpecs?: ColumnSpec[]
 }
 
 export interface ExportPlan {
@@ -46,25 +53,39 @@ export function exportSheet(
   config: InferenceConfig,
   codec: CompressionCodec,
   compressors?: CompressorMap,
+  forceSpecs?: ColumnSpec[],
 ): SheetExportResult {
   const included = columns.filter((c) => c.included)
   if (included.length === 0) {
     throw new Error(`La hoja "${table.sheetName}" no tiene columnas seleccionadas.`)
   }
+  const forced = forceSpecs && forceSpecs.length === included.length ? forceSpecs : undefined
 
   const specs: ColumnSpec[] = []
   const data: TypedValue[][] = []
 
-  for (const col of included) {
+  for (let i = 0; i < included.length; i++) {
+    const col = included[i]
     const cells = table.rows.map((r) => r[col.index] ?? EMPTY_CELL)
-    const cast = castColumn(cells, col, col.index, config)
-    specs.push({
-      name: col.name,
-      type: cast.effectiveType,
-      nullable: cast.effectiveNullable,
-      ...(cast.effectiveType === 'decimal' ? { decimal: col.decimal ?? DEFAULT_DECIMAL } : {}),
-    })
-    data.push(cast.values)
+    if (forced) {
+      // Esquema fijado: castea cada celda al spec forzado (OPTIONAL) y, si no
+      // casa, → null. El esquema escrito es exactamente `forced[i]`.
+      const spec = forced[i]
+      specs.push(spec)
+      data.push(cells.map((cell) => {
+        const out = castCell(cell, spec, config)
+        return out.status === 'value' ? out.value : null
+      }))
+    } else {
+      const cast = castColumn(cells, col, col.index, config)
+      specs.push({
+        name: col.name,
+        type: cast.effectiveType,
+        nullable: cast.effectiveNullable,
+        ...(cast.effectiveType === 'decimal' ? { decimal: col.decimal ?? DEFAULT_DECIMAL } : {}),
+      })
+      data.push(cast.values)
+    }
   }
 
   const bytes = encodeParquetBuffer({ specs, columns: data, codec, compressors })

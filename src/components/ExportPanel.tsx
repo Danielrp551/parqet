@@ -8,6 +8,7 @@ import { getConversionWorker } from '../services/workerClient'
 import { saveParquet, saveZip } from '../services/download'
 import { formatBytes } from '../lib/format'
 import { sheetFileName, type ExportPlan, type SheetExportPlan, type SheetExportResult } from '../domain/export'
+import { forcedSpec } from '../domain/stream-export'
 import type { CompressionCodec } from '../domain/parquet-encode'
 
 type Phase = 'idle' | 'busy' | 'done' | 'error'
@@ -27,6 +28,7 @@ export function ExportPanel() {
   const analysis = useApp((s) => s.analysis)
   const drafts = useApp((s) => s.drafts)
   const reset = useApp((s) => s.reset)
+  const schemaTemplate = useApp((s) => s.schemaTemplate)
   const validations = useAllValidations()
 
   const [codec, setCodec] = useState<CompressionCodec>('ZSTD')
@@ -66,6 +68,8 @@ export function ExportPanel() {
           fileName: sheetFileName(table.sheetName, used),
           columns: d.columns,
           skipRows: table.headerRowIndex >= 0 ? table.headerRowIndex + 1 : 0,
+          // Con plantilla fijada: esquema forzado (idéntico entre archivos).
+          ...(schemaTemplate ? { forceSpecs: d.columns.filter((c) => c.included).map(forcedSpec) } : {}),
         }
       })
       const plan: ExportPlan = { sheets, codec, zstdLevel }

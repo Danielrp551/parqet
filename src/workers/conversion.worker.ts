@@ -84,7 +84,7 @@ const api = {
     for (const sheetPlan of plan.sheets) {
       const table = fullSheets[sheetPlan.sheetIndex]
       if (!table) continue
-      const result = exportSheet(table, sheetPlan.columns, DEFAULT_CONFIG, codec, compressors)
+      const result = exportSheet(table, sheetPlan.columns, DEFAULT_CONFIG, codec, compressors, sheetPlan.forceSpecs)
       result.fileName = sheetPlan.fileName
       result.sheetName = sheetPlan.sheetName
       onProgress?.({ sheet: result.sheetName, rows: result.rowCount })
@@ -210,7 +210,15 @@ async function encodeToOpfs(
   try {
     handle.truncate(0)
     const sink = createOpfsParquetSink(handle)
-    const encoder = new StreamingSheetEncoder(sheetPlan.columns, sink, DEFAULT_CONFIG, codec, compressors)
+    const encoder = new StreamingSheetEncoder(
+      sheetPlan.columns,
+      sink,
+      DEFAULT_CONFIG,
+      codec,
+      compressors,
+      50_000,
+      sheetPlan.forceSpecs,
+    )
     await produce(encoder)
     encoder.finish()
     handle.flush()

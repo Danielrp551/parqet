@@ -26,6 +26,17 @@ export function streamSpec(draft: ColumnDraft): ColumnSpec {
 }
 
 /**
+ * Spec CANÓNICO para esquema byte-idéntico entre archivos (Fase 2): el tipo del
+ * draft (= la plantilla, ya reaplicada) pero SIEMPRE OPTIONAL. Forzar OPTIONAL es
+ * lo único que garantiza un esquema idéntico y VÁLIDO para todos los archivos:
+ * un null en cualquiera nunca invalida una columna REQUIRED, y `nullable` deja de
+ * depender de los datos/tamaño (memoria vs streaming).
+ */
+export function forcedSpec(draft: ColumnDraft): ColumnSpec {
+  return { ...streamSpec(draft), nullable: true }
+}
+
+/**
  * Codificador de Parquet por STREAMING: acumula valores tipados por columna y
  * vuelca un row group al `sink` cada `rowGroupSize` filas. La memoria queda
  * acotada a ~un row group (+ el buffer del sink). Agnóstico al sink: el worker
@@ -48,11 +59,16 @@ export class StreamingSheetEncoder {
     codec: CompressionCodec,
     compressors?: CompressorMap,
     rowGroupSize = 50_000,
+    /** Esquema forzado (Fase 2): si se pasa, se usa tal cual en vez de derivarlo
+     * de los drafts — garantiza esquema idéntico entre archivos. Debe alinear 1:1
+     * con las columnas incluidas. */
+    forceSpecs?: ColumnSpec[],
   ) {
     this.config = config
     this.included = columns.filter((c) => c.included)
     if (this.included.length === 0) throw new Error('No hay columnas seleccionadas.')
-    this.specs = this.included.map(streamSpec)
+    this.specs =
+      forceSpecs && forceSpecs.length === this.included.length ? forceSpecs : this.included.map(streamSpec)
     this.rowGroupSize = rowGroupSize
     this.buffers = this.specs.map(() => [])
     this.pq = new ParquetWriter({
