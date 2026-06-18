@@ -4,8 +4,11 @@ import type { TargetType, DecimalOptions } from '../domain/types'
 import type { AnalyzedWorkbook } from '../domain/analysis'
 import {
   draftsFromAnalysis,
+  applyTemplate,
+  templateFromDraft,
   DEFAULT_DECIMAL,
   type SheetDraft,
+  type SchemaTemplate,
   type OnErrorPolicy,
 } from '../domain/schema-draft'
 
@@ -22,6 +25,14 @@ interface AppState {
   drafts: SheetDraft[]
   activeSheet: number
   error: string | null
+  /**
+   * Esquema fijado por el usuario (tipos del archivo de referencia) que se
+   * reaplica por nombre de columna a los siguientes archivos. SOLO metadatos, en
+   * memoria. `null` = sin plantilla → comportamiento idéntico al de un archivo.
+   * A propósito SOBREVIVE a `setFile`/`reset` (merge superficial de Zustand): así
+   * "fijar una vez y procesar N archivos" funciona sin re-fijar.
+   */
+  schemaTemplate: SchemaTemplate | null
 
   setLocale: (locale: Locale) => void
   toggleLocale: () => void
@@ -33,6 +44,10 @@ interface AppState {
   setActiveSheet: (index: number) => void
   setError: (message: string) => void
   reset: () => void
+
+  // plantilla de esquema (reutilizar tipos entre archivos)
+  pinSchema: () => void
+  clearSchema: () => void
 
   // edición de drafts
   setColumnType: (sheet: number, col: number, type: TargetType) => void
@@ -61,6 +76,7 @@ export const useApp = create<AppState>((set, get) => ({
   drafts: [],
   activeSheet: 0,
   error: null,
+  schemaTemplate: null,
 
   setLocale: (locale) => {
     applyLocale(locale)
@@ -73,13 +89,39 @@ export const useApp = create<AppState>((set, get) => ({
   },
   toggleTheme: () => get().setTheme(get().theme === 'dark' ? 'light' : 'dark'),
 
+  // Nota: setFile/reset NO tocan `schemaTemplate` a propósito (sobrevive por el
+  // merge superficial de Zustand) para que la plantilla persista entre archivos.
   setFile: (file) =>
     set({ file, analysis: null, drafts: [], error: null, activeSheet: 0, stage: file ? 'analyzing' : 'idle' }),
-  setAnalysis: (analysis) =>
-    set({ analysis, drafts: draftsFromAnalysis(analysis), stage: 'review', activeSheet: 0, error: null }),
+  setAnalysis: (analysis) => {
+    // ÚNICO punto donde nacen los drafts. Sin plantilla (null) el resultado es
+    // literalmente draftsFromAnalysis(analysis): comportamiento idéntico al actual.
+    const base = draftsFromAnalysis(analysis)
+    const tpl = get().schemaTemplate
+    set({
+      analysis,
+      drafts: tpl ? applyTemplate(base, tpl) : base,
+      stage: 'review',
+      activeSheet: 0,
+      error: null,
+    })
+  },
   setActiveSheet: (index) => set({ activeSheet: index }),
   setError: (message) => set({ error: message, stage: 'error' }),
   reset: () => set({ file: null, analysis: null, drafts: [], error: null, activeSheet: 0, stage: 'idle' }),
+
+  // Fija el esquema de la hoja ACTIVA (ya editada). Lectura PURA: solo setea
+  // schemaTemplate, nunca `drafts` (no invalida el cache de useValidation).
+  pinSchema: () => {
+    const { drafts, activeSheet, analysis } = get()
+    const sheet = drafts[activeSheet]
+    if (!sheet) return
+    set({ schemaTemplate: templateFromDraft(sheet, analysis?.fileName) })
+  },
+  // Quitar la plantilla y, si hay un archivo cargado, revertir sus drafts a la
+  // inferencia (si no, el export seguiría usando los tipos ya impuestos).
+  clearSchema: () =>
+    set((s) => ({ schemaTemplate: null, drafts: s.analysis ? draftsFromAnalysis(s.analysis) : s.drafts })),
 
   setColumnType: (sheet, col, type) =>
     set((s) => updateColumn(s, sheet, col, (c) => ({

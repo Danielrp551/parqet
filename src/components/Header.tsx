@@ -6,6 +6,8 @@ export function Header() {
   const theme = useApp((s) => s.theme)
   const toggleTheme = useApp((s) => s.toggleTheme)
   const toggleLocale = useApp((s) => s.toggleLocale)
+  const schemaTemplate = useApp((s) => s.schemaTemplate)
+  const clearSchema = useApp((s) => s.clearSchema)
 
   return (
     <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-stone-100/85 backdrop-blur dark:border-stone-800/80 dark:bg-stone-950/85">
@@ -19,6 +21,17 @@ export function Header() {
         </a>
 
         <div className="ml-auto flex items-center gap-1">
+          {schemaTemplate && (
+            <span
+              className="mr-1 inline-flex items-center gap-2 rounded-full bg-siena-600/12 px-2.5 py-1 text-xs font-medium text-siena-700 dark:bg-siena-500/15 dark:text-siena-300"
+              title={schemaTemplate.sourceFileName}
+            >
+              ⊙ {t('schemaPinned')}
+              <button type="button" onClick={clearSchema} className="underline-offset-2 hover:underline">
+                {t('schemaClear')}
+              </button>
+            </span>
+          )}
           <button
             type="button"
             onClick={toggleLocale}

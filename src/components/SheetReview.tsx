@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useApp } from '../state/store'
 import { useI18n } from '../i18n/useI18n'
 import { SchemaGrid } from './SchemaGrid'
@@ -5,6 +6,8 @@ import { DataPreview } from './DataPreview'
 import { ExportPanel } from './ExportPanel'
 import { useAllValidations } from '../hooks/useValidation'
 import type { SheetValidation } from '../domain/validate'
+import { matchTemplate, type SchemaMatch } from '../domain/schema-draft'
+import type { ColumnProfile } from '../domain/inference'
 
 export function SheetReview() {
   const { t } = useI18n()
@@ -85,6 +88,8 @@ export function SheetReview() {
         </div>
       ) : (
         <>
+          <SchemaBar profiles={sheet.profiles} />
+
           {sheet.table.warnings.length > 0 && (
             <ul className="space-y-1 border-l-2 border-ochre py-1 pl-4 text-xs text-ochre dark:text-ochre-soft">
               {sheet.table.warnings.map((w, i) => (
@@ -148,4 +153,89 @@ function StatusDot({ validation }: { validation?: SheetValidation }) {
         ? 'bg-ochre'
         : 'bg-pine'
   return <span className={`inline-block h-1.5 w-1.5 rounded-full ${color}`} />
+}
+
+/**
+ * Fijar/quitar el esquema y, si hay uno fijado, cotejarlo con la hoja actual.
+ * El botón "Fijar este esquema" captura la configuración de la hoja activa (ya
+ * editada) para reaplicarla por nombre a los siguientes archivos.
+ */
+function SchemaBar({ profiles }: { profiles: ColumnProfile[] }) {
+  const { t } = useI18n()
+  const schemaTemplate = useApp((s) => s.schemaTemplate)
+  const pinSchema = useApp((s) => s.pinSchema)
+  const clearSchema = useApp((s) => s.clearSchema)
+  const match = useMemo(
+    () => (schemaTemplate ? matchTemplate(profiles, schemaTemplate) : null),
+    [schemaTemplate, profiles],
+  )
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={pinSchema}
+          title={t('schemaPinHint')}
+          className="press inline-flex items-center gap-1.5 rounded-md border border-stone-300 px-2.5 py-1 text-xs text-stone-600 transition-colors hover:border-siena-400 hover:text-siena-700 dark:border-stone-700 dark:text-stone-300 dark:hover:border-siena-500 dark:hover:text-siena-300"
+        >
+          ⊙ {t('schemaPin')}
+        </button>
+        {schemaTemplate && (
+          <span className="inline-flex items-center gap-2 rounded-full bg-siena-600/12 px-3 py-1 text-xs font-medium text-siena-700 dark:bg-siena-500/15 dark:text-siena-300">
+            {t('schemaPinned')} · {schemaTemplate.columns.length} {t('columns')}
+            <button
+              type="button"
+              onClick={clearSchema}
+              className="underline-offset-2 hover:underline"
+              title={schemaTemplate.sourceFileName}
+            >
+              {t('schemaClear')}
+            </button>
+          </span>
+        )}
+      </div>
+      {match && <SchemaMatchBanner match={match} />}
+    </div>
+  )
+}
+
+/** Resumen de coincidencias/desajustes entre la plantilla fijada y la hoja. */
+function SchemaMatchBanner({ match }: { match: SchemaMatch }) {
+  const { t } = useI18n()
+
+  // La plantilla no comparte ninguna columna con este archivo: no es un "éxito".
+  if (match.matched.length === 0) {
+    return (
+      <p className="border-l-2 border-ochre py-1 pl-3 text-xs text-ochre dark:text-ochre-soft">
+        ⚠ {t('schemaNoMatch')}
+      </p>
+    )
+  }
+
+  const warnings: string[] = []
+  if (match.missing.length) warnings.push(`${match.missing.length} ${t('schemaMissing')}: ${match.missing.join(', ')}`)
+  if (match.extra.length) warnings.push(`${match.extra.length} ${t('schemaExtra')}: ${match.extra.join(', ')}`)
+  if (!match.sameOrder) warnings.push(t('schemaOrderWarn'))
+  if (match.lossy.length) warnings.push(`${match.lossy.join(', ')} — ${t('schemaLossy')}`)
+
+  if (warnings.length === 0) {
+    return (
+      <p className="border-l-2 border-pine py-1 pl-3 text-xs text-pine dark:text-pine-soft">
+        ✓ {t('schemaApplied')} · {match.matched.length} {t('schemaMatched')}
+      </p>
+    )
+  }
+  return (
+    <div className="border-l-2 border-ochre py-1 pl-3 text-xs text-ochre dark:text-ochre-soft">
+      <p className="font-medium">
+        {t('schemaApplied')} · {match.matched.length} {t('schemaMatched')}
+      </p>
+      <ul className="mt-0.5 space-y-0.5">
+        {warnings.map((w, i) => (
+          <li key={i}>· {w}</li>
+        ))}
+      </ul>
+    </div>
+  )
 }
