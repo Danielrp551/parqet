@@ -7,8 +7,7 @@ import { useAllValidations } from '../hooks/useValidation'
 import { getConversionWorker } from '../services/workerClient'
 import { saveParquet, saveZip } from '../services/download'
 import { formatBytes } from '../lib/format'
-import { sheetFileName, type ExportPlan, type SheetExportPlan, type SheetExportResult } from '../domain/export'
-import { forcedSpec } from '../domain/stream-export'
+import { buildSheetPlans, type ExportPlan, type SheetExportResult } from '../domain/export'
 import type { CompressionCodec } from '../domain/parquet-encode'
 
 type Phase = 'idle' | 'busy' | 'done' | 'error'
@@ -59,19 +58,7 @@ export function ExportPanel() {
     setPhase('busy')
     setProgress({ rows: 0, phase: 'writing' })
     try {
-      const used = new Set<string>()
-      const sheets: SheetExportPlan[] = qualifying.map(({ d, i }) => {
-        const table = analysis.sheets[i].table
-        return {
-          sheetIndex: i,
-          sheetName: table.sheetName,
-          fileName: sheetFileName(table.sheetName, used),
-          columns: d.columns,
-          skipRows: table.headerRowIndex >= 0 ? table.headerRowIndex + 1 : 0,
-          // Con plantilla fijada: esquema forzado (idéntico entre archivos).
-          ...(schemaTemplate ? { forceSpecs: d.columns.filter((c) => c.included).map(forcedSpec) } : {}),
-        }
-      })
+      const sheets = buildSheetPlans(analysis, drafts, schemaTemplate, new Set<string>())
       const plan: ExportPlan = { sheets, codec, zstdLevel }
 
       const onProgress = Comlink.proxy((info: { sheet: string; rows: number; phase?: 'reading' | 'writing' }) =>

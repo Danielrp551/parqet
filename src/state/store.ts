@@ -33,6 +33,12 @@ interface AppState {
    * "fijar una vez y procesar N archivos" funciona sin re-fijar.
    */
   schemaTemplate: SchemaTemplate | null
+  /**
+   * Archivos en cola para el MODO LOTE (soltar varios a la vez). `null` = flujo de
+   * un solo archivo (sin tocar). Vive aparte de `file`/`analysis`/`drafts` para
+   * aislar el lote del flujo probado de un archivo.
+   */
+  batchFiles: File[] | null
 
   setLocale: (locale: Locale) => void
   toggleLocale: () => void
@@ -40,6 +46,7 @@ interface AppState {
   toggleTheme: () => void
 
   setFile: (file: File | null) => void
+  setBatchFiles: (files: File[] | null) => void
   setAnalysis: (analysis: AnalyzedWorkbook) => void
   setActiveSheet: (index: number) => void
   setError: (message: string) => void
@@ -77,6 +84,7 @@ export const useApp = create<AppState>((set, get) => ({
   activeSheet: 0,
   error: null,
   schemaTemplate: null,
+  batchFiles: null,
 
   setLocale: (locale) => {
     applyLocale(locale)
@@ -92,7 +100,10 @@ export const useApp = create<AppState>((set, get) => ({
   // Nota: setFile/reset NO tocan `schemaTemplate` a propósito (sobrevive por el
   // merge superficial de Zustand) para que la plantilla persista entre archivos.
   setFile: (file) =>
-    set({ file, analysis: null, drafts: [], error: null, activeSheet: 0, stage: file ? 'analyzing' : 'idle' }),
+    set({ file, analysis: null, drafts: [], error: null, activeSheet: 0, batchFiles: null, stage: file ? 'analyzing' : 'idle' }),
+  // Modo lote: limpia el estado del flujo de un archivo (mutuamente excluyentes).
+  setBatchFiles: (files) =>
+    set({ batchFiles: files && files.length ? files : null, file: null, analysis: null, drafts: [], error: null, activeSheet: 0, stage: 'idle' }),
   setAnalysis: (analysis) => {
     // ÚNICO punto donde nacen los drafts. Sin plantilla (null) el resultado es
     // literalmente draftsFromAnalysis(analysis): comportamiento idéntico al actual.
@@ -108,7 +119,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
   setActiveSheet: (index) => set({ activeSheet: index }),
   setError: (message) => set({ error: message, stage: 'error' }),
-  reset: () => set({ file: null, analysis: null, drafts: [], error: null, activeSheet: 0, stage: 'idle' }),
+  reset: () => set({ file: null, analysis: null, drafts: [], error: null, activeSheet: 0, batchFiles: null, stage: 'idle' }),
 
   // Fija el esquema de la hoja ACTIVA (ya editada). Lectura PURA: solo setea
   // schemaTemplate, nunca `drafts` (no invalida el cache de useValidation).

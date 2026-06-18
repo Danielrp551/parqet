@@ -1,11 +1,13 @@
 import type { RawTable } from './raw-table'
 import { EMPTY_CELL } from './raw-table'
 import type { ColumnSpec, TypedValue } from './types'
-import type { ColumnDraft } from './schema-draft'
+import type { ColumnDraft, SheetDraft, SchemaTemplate } from './schema-draft'
 import { DEFAULT_DECIMAL } from './schema-draft'
+import type { AnalyzedWorkbook } from './analysis'
 import type { InferenceConfig } from './config'
 import { castColumn } from './validate'
 import { castCell } from './cast'
+import { forcedSpec } from './stream-export'
 import { encodeParquetBuffer, type CompressionCodec, type CompressorMap } from './parquet-encode'
 
 export interface SheetExportPlan {
@@ -96,6 +98,43 @@ export function exportSheet(
     rowCount: table.rowCount,
     columnCount: included.length,
   }
+}
+
+/**
+ * Construye los `SheetExportPlan` de las hojas exportables (incluidas y con ≥1
+ * columna incluida). Si hay `schemaTemplate`, añade `forceSpecs` (esquema
+ * idéntico entre archivos). Compartido por el flujo de un archivo y el de lote.
+ *
+ * `baseName` (lote): nombra la salida por el archivo de ORIGEN —
+ * `<base>.parquet`, o `<base>__<hoja>.parquet` si la fuente tiene varias hojas—
+ * para que 50 archivos con hoja "Sheet1" no colisionen. Sin `baseName` (un
+ * archivo): nombra por hoja, como siempre.
+ */
+export function buildSheetPlans(
+  analysis: AnalyzedWorkbook,
+  drafts: SheetDraft[],
+  schemaTemplate: SchemaTemplate | null,
+  used: Set<string>,
+  baseName?: string,
+): SheetExportPlan[] {
+  const qualifying = drafts
+    .map((d, i) => ({ d, i }))
+    .filter(({ d }) => d.included && d.columns.some((c) => c.included))
+  const multi = qualifying.length > 1
+  return qualifying.map(({ d, i }) => {
+    const table = analysis.sheets[i].table
+    const fileName = baseName
+      ? sheetFileName(multi ? `${baseName}__${table.sheetName}` : baseName, used)
+      : sheetFileName(table.sheetName, used)
+    return {
+      sheetIndex: i,
+      sheetName: table.sheetName,
+      fileName,
+      columns: d.columns,
+      skipRows: table.headerRowIndex >= 0 ? table.headerRowIndex + 1 : 0,
+      ...(schemaTemplate ? { forceSpecs: d.columns.filter((c) => c.included).map(forcedSpec) } : {}),
+    }
+  })
 }
 
 /** Sanitiza un nombre de hoja a un nombre de archivo .parquet seguro. */

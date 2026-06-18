@@ -17,9 +17,15 @@ export function Dropzone() {
   const { t, locale } = useI18n()
   const file = useApp((s) => s.file)
   const setFile = useApp((s) => s.setFile)
+  const setBatchFiles = useApp((s) => s.setBatchFiles)
   const [dragging, setDragging] = useState(false)
 
-  const onPick = (f: File | null) => setFile(f)
+  // 1 archivo → flujo normal (revisar/ajustar). Varios → modo lote.
+  const onPick = (files: FileList | null) => {
+    const arr = files ? Array.from(files) : []
+    if (arr.length > 1) setBatchFiles(arr)
+    else setFile(arr[0] ?? null)
+  }
 
   return (
     <div className="rise w-full" style={{ animationDelay: '80ms' }}>
@@ -32,8 +38,7 @@ export function Dropzone() {
         onDrop={(e) => {
           e.preventDefault()
           setDragging(false)
-          const f = e.dataTransfer.files?.[0]
-          if (f) onPick(f)
+          onPick(e.dataTransfer.files)
         }}
         className={[
           'group relative flex cursor-pointer items-center gap-5 overflow-hidden rounded-xl border px-6 py-8 transition-colors',
@@ -50,8 +55,9 @@ export function Dropzone() {
         <input
           type="file"
           accept={ACCEPT}
+          multiple
           className="sr-only"
-          onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+          onChange={(e) => onPick(e.target.files)}
         />
         <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-siena-200 bg-siena-50 text-siena-600 transition-colors group-hover:bg-siena-100 dark:border-siena-800/60 dark:bg-siena-600/10 dark:text-siena-400">
           <UploadIcon className="h-5 w-5" />
