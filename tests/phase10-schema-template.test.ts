@@ -179,6 +179,16 @@ describe('Fase 10 — integración con el store', () => {
     expect(useApp.getState().schemaTemplate).toBeNull()
   })
 
+  it('setSheetNullable marca/desmarca «acepta nulos» en todas las columnas', () => {
+    useApp.getState().setAnalysis(workbook([profile('a', 0, 'int64'), profile('b', 1, 'string'), profile('c', 2, 'date')]))
+    // por inferencia (profile.nullable=false) arrancan sin nulos
+    expect(useApp.getState().drafts[0].columns.some((c) => c.nullable)).toBe(false)
+    useApp.getState().setSheetNullable(0, true)
+    expect(useApp.getState().drafts[0].columns.every((c) => c.nullable)).toBe(true)
+    useApp.getState().setSheetNullable(0, false)
+    expect(useApp.getState().drafts[0].columns.every((c) => !c.nullable)).toBe(true)
+  })
+
   it('clearSchema revierte los drafts del archivo actual a su inferencia', () => {
     // Fija amount=string y carga un archivo donde amount infiere float64.
     useApp.getState().setAnalysis(workbook([profile('amount', 0, 'string')]))

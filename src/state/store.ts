@@ -59,6 +59,8 @@ interface AppState {
   // edición de drafts
   setColumnType: (sheet: number, col: number, type: TargetType) => void
   setColumnNullable: (sheet: number, col: number, nullable: boolean) => void
+  /** Marca/desmarca "acepta nulos" en TODAS las columnas de la hoja. */
+  setSheetNullable: (sheet: number, nullable: boolean) => void
   setColumnDecimal: (sheet: number, col: number, decimal: DecimalOptions) => void
   setColumnOnError: (sheet: number, col: number, onError: OnErrorPolicy) => void
   toggleColumnIncluded: (sheet: number, col: number) => void
@@ -143,6 +145,12 @@ export const useApp = create<AppState>((set, get) => ({
     }))),
   setColumnNullable: (sheet, col, nullable) =>
     set((s) => updateColumn(s, sheet, col, (c) => ({ ...c, nullable }))),
+  setSheetNullable: (sheet, nullable) =>
+    set((s) => ({
+      drafts: s.drafts.map((d, i) =>
+        i === sheet ? { ...d, columns: d.columns.map((c) => ({ ...c, nullable })) } : d,
+      ),
+    })),
   setColumnDecimal: (sheet, col, decimal) =>
     set((s) => updateColumn(s, sheet, col, (c) => ({ ...c, decimal }))),
   setColumnOnError: (sheet, col, onError) =>

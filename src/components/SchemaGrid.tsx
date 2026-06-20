@@ -20,6 +20,7 @@ export function SchemaGrid({ sheetIndex, validation }: { sheetIndex: number; val
   const draft = useApp((s) => s.drafts[sheetIndex])
   const setColumnType = useApp((s) => s.setColumnType)
   const setColumnNullable = useApp((s) => s.setColumnNullable)
+  const setSheetNullable = useApp((s) => s.setSheetNullable)
   const setColumnOnError = useApp((s) => s.setColumnOnError)
   const toggleColumnIncluded = useApp((s) => s.toggleColumnIncluded)
 
@@ -30,6 +31,9 @@ export function SchemaGrid({ sheetIndex, validation }: { sheetIndex: number; val
   }, [sheet])
 
   if (!analysis || !draft || !sheet) return null
+
+  const allNullable = draft.columns.length > 0 && draft.columns.every((c) => c.nullable)
+  const someNullable = draft.columns.some((c) => c.nullable)
 
   const policyLabel: Record<OnErrorPolicy, string> = {
     coerceNull: t('remNull'),
@@ -45,7 +49,21 @@ export function SchemaGrid({ sheetIndex, validation }: { sheetIndex: number; val
             <th className="px-2 py-2 text-center" title={t('colInclude')}>✓</th>
             <th className="px-2 py-2">{t('colName')}</th>
             <th className="px-2 py-2">{t('colType')}</th>
-            <th className="px-2 py-2 text-center">{t('colNullable')}</th>
+            <th className="px-2 py-2 text-center">
+              <label className="inline-flex cursor-pointer items-center gap-1.5" title={t('nullableAllHint')}>
+                <input
+                  type="checkbox"
+                  ref={(el) => {
+                    if (el) el.indeterminate = someNullable && !allNullable
+                  }}
+                  checked={allNullable}
+                  onChange={(e) => setSheetNullable(sheetIndex, e.target.checked)}
+                  className="h-3.5 w-3.5 accent-siena-600 align-middle"
+                  aria-label={t('nullableAllHint')}
+                />
+                <span>{t('colNullable')}</span>
+              </label>
+            </th>
             <th className="px-2 py-2">{t('colSample')}</th>
             <th className="px-2 py-2 text-right">{t('colNullPct')}</th>
             <th className="px-2 py-2">{t('colState')}</th>
