@@ -19,7 +19,11 @@ export function buildRawTable(grid: RawCell[][], sheetName: string, opts: BuildO
   const warnings = [...(opts.warnings ?? [])]
   const detection = detectHeader(grid)
 
-  const maxRowWidth = Math.max(0, ...grid.map((r) => r.length))
+  // OJO: nada de `Math.max(0, ...grid.map(...))`: con el archivo completo
+  // (maxRows:0) la grilla tiene cientos de miles de filas y el spread como
+  // argumentos revienta con "Maximum call stack size exceeded". Bucle, no spread.
+  let maxRowWidth = 0
+  for (const r of grid) if (r.length > maxRowWidth) maxRowWidth = r.length
   const columnCount = Math.max(detection.headers.length, maxRowWidth)
 
   const headers = padHeaders(detection.headers, columnCount)

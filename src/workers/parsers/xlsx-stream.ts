@@ -27,12 +27,15 @@ import {
 import type { XlsxStreamReader } from './xlsx'
 
 /**
- * Umbral de bytes (descomprimidos) de una hoja para usar el lector por streaming.
- * V8 topa los strings en ~512 MiB; por debajo usamos SheetJS (probado), en/por
- * encima el streaming. 400 MiB deja margen para los strings transitorios de
- * SheetJS durante el parseo.
+ * Umbral de bytes (DESCOMPRIMIDOS) de una hoja para usar el lector por streaming.
+ *
+ * No basta con el límite de string de V8 (~512 MiB): SheetJS en modo denso usa
+ * ~7-8× el tamaño descomprimido de la hoja (una hoja de 200 MB → ~1.4 GB), lo que
+ * REVIENTA la pestaña por memoria mucho antes de los 512 MB. Por eso el umbral es
+ * bajo: a partir de ~40 MiB de XML de hoja usamos el lector por streaming (memoria
+ * acotada). Por debajo, SheetJS (rápido, mejor inferencia de formato, probado).
  */
-export const XLSX_STREAM_THRESHOLD = 400 * 1024 * 1024
+export const XLSX_STREAM_THRESHOLD = 40 * 1024 * 1024
 
 /** Trozo de fuente COMPRIMIDA a empujar por vez (mantiene acotada la salida). */
 const PUSH_SLICE = 1 << 20

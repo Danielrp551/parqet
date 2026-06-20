@@ -9,6 +9,7 @@ import {
   streamCsvFile,
   openXlsx,
   openXlsxStreaming,
+  readXlsxSampleStreaming,
   shouldStreamXlsx,
 } from './parsers'
 import { analyzeWorkbook, type AnalyzedWorkbook } from '../domain/analysis'
@@ -57,40 +58,43 @@ const api = {
   async convert(file: File, plan: ExportPlan, onProgress?: ProgressFn): Promise<SheetExportResult[]> {
     // Resolver codec + compresores (ZSTD inicializa WASM lazy; si falla, GZIP).
     const { codec, compressors } = await resolveCompressors(plan.codec, plan.zstdLevel)
-    const big = file.size > LARGE_CSV_BYTES && opfsAvailable()
+    const opfs = opfsAvailable()
 
-    // Camino de STREAMING (memoria acotada) para archivos grandes.
-    if (big && isCsvLike(file) && plan.sheets[0]) {
-      const result = await convertCsvStreaming(file, plan.sheets[0], codec, compressors, onProgress)
-      return Comlink.transfer([result], [result.bytes])
-    }
-    if (big && !isCsvLike(file)) {
-      const results = await convertXlsxStreaming(file, plan.sheets, codec, compressors, onProgress)
+    // CSV: streaming si es grande (por bytes del archivo) y hay OPFS; si no, memoria.
+    if (isCsvLike(file)) {
+      if (opfs && file.size > LARGE_CSV_BYTES && plan.sheets[0]) {
+        const result = await convertCsvStreaming(file, plan.sheets[0], codec, compressors, onProgress)
+        return Comlink.transfer([result], [result.bytes])
+      }
+      const sheet = await parseCsvFile(file, { maxRows: 0, sheetName: file.name })
+      const results = exportInMemory([sheet], plan, codec, compressors, onProgress)
       return Comlink.transfer(
         results,
         results.map((r) => r.bytes),
       )
     }
 
-    // Camino EN MEMORIA (archivos chicos/medianos).
-    let fullSheets: RawTable[]
-    if (isCsvLike(file)) {
-      fullSheets = [await parseCsvFile(file, { maxRows: 0, sheetName: file.name })]
-    } else {
-      fullSheets = await parseXlsxBuffer(await file.arrayBuffer(), { maxRows: 0 })
+    // XLSX/XLSB: decidir por el tamaño DESCOMPRIMIDO de la hoja. Un .xlsx comprimido
+    // chico (p. ej. 25 MB) puede traer una hoja de 200 MB que en SheetJS se come la
+    // RAM; esos casos van por streaming aunque el archivo sea < LARGE_CSV_BYTES.
+    const ab = await file.arrayBuffer()
+    const u8 = new Uint8Array(ab)
+    const bigSheet = shouldStreamXlsx(file, u8)
+
+    if (opfs && (bigSheet || file.size > LARGE_CSV_BYTES)) {
+      const results = await convertXlsxStreaming(ab, plan.sheets, codec, compressors, onProgress, bigSheet)
+      return Comlink.transfer(
+        results,
+        results.map((r) => r.bytes),
+      )
     }
 
-    const results: SheetExportResult[] = []
-    for (const sheetPlan of plan.sheets) {
-      const table = fullSheets[sheetPlan.sheetIndex]
-      if (!table) continue
-      const result = exportSheet(table, sheetPlan.columns, DEFAULT_CONFIG, codec, compressors, sheetPlan.forceSpecs)
-      result.fileName = sheetPlan.fileName
-      result.sheetName = sheetPlan.sheetName
-      onProgress?.({ sheet: result.sheetName, rows: result.rowCount })
-      results.push(result)
-    }
-
+    // En memoria. Si la hoja es grande pero NO hay OPFS, usa el lector por streaming
+    // (lectura acotada) en vez de SheetJS; si es chica, SheetJS (mejor inferencia).
+    const fullSheets: RawTable[] = bigSheet
+      ? readXlsxSampleStreaming(u8, { maxRows: 0 })
+      : await parseXlsxBuffer(ab, { maxRows: 0 })
+    const results = exportInMemory(fullSheets, plan, codec, compressors, onProgress)
     return Comlink.transfer(
       results,
       results.map((r) => r.bytes),
@@ -269,27 +273,44 @@ async function convertCsvStreaming(
   })
 }
 
-/**
- * XLSX grande → Parquet por streaming. Lee el workbook UNA vez y vuelca cada
- * hoja incluida fila por fila (sin construir una RawTable completa), evitando
- * duplicar millones de celdas en memoria — la causa del cuelgue con archivos
- * de cientos de MB.
- */
-async function convertXlsxStreaming(
-  file: File,
-  sheetPlans: SheetExportPlan[],
+/** Exporta hojas ya parseadas EN MEMORIA (archivos chicos): una RawTable por hoja. */
+function exportInMemory(
+  fullSheets: RawTable[],
+  plan: ExportPlan,
   codec: CompressionCodec,
   compressors: CompressorMap,
   onProgress?: ProgressFn,
+): SheetExportResult[] {
+  const results: SheetExportResult[] = []
+  for (const sheetPlan of plan.sheets) {
+    const table = fullSheets[sheetPlan.sheetIndex]
+    if (!table) continue
+    const result = exportSheet(table, sheetPlan.columns, DEFAULT_CONFIG, codec, compressors, sheetPlan.forceSpecs)
+    result.fileName = sheetPlan.fileName
+    result.sheetName = sheetPlan.sheetName
+    onProgress?.({ sheet: result.sheetName, rows: result.rowCount })
+    results.push(result)
+  }
+  return results
+}
+
+/**
+ * XLSX grande → Parquet por streaming hacia OPFS. Vuelca cada hoja incluida fila
+ * por fila (sin construir una RawTable completa), evitando duplicar millones de
+ * celdas en memoria. `useStreamingReader` (ya calculado por el llamador) elige el
+ * lector por streaming (hojas grandes) o SheetJS (resto).
+ */
+async function convertXlsxStreaming(
+  buf: ArrayBuffer,
+  sheetPlans: SheetExportPlan[],
+  codec: CompressionCodec,
+  compressors: CompressorMap,
+  onProgress: ProgressFn | undefined,
+  useStreamingReader: boolean,
 ): Promise<SheetExportResult[]> {
-  // Avisar la fase de lectura: el parseo del Excel es bloqueante (no emite filas
-  // mientras tanto). Con SheetJS además es lento; con el lector por streaming el
-  // trabajo se reparte por hoja/fila pero la apertura sigue siendo una fase.
+  // Avisar la fase de lectura: la apertura del Excel es bloqueante (no emite filas).
   onProgress?.({ sheet: sheetPlans[0]?.sheetName ?? '', rows: 0, phase: 'reading' })
-  const buf = await file.arrayBuffer()
-  // Hojas gigantes (XML > límite de string de V8): lector por streaming. Resto:
-  // SheetJS, parseando SOLO las hojas a exportar (no todo el libro).
-  const reader = shouldStreamXlsx(file, new Uint8Array(buf))
+  const reader = useStreamingReader
     ? openXlsxStreaming(new Uint8Array(buf))
     : await openXlsx(
         buf,
